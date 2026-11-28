@@ -23,10 +23,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
+from agents import briefing as briefing_mod
 from agents.munshi import MunshiService, TurnError, TurnRequest
 
 from . import demo_data
+from . import store as advisor_store
+from . import uswa_routes
 from . import sync as sync_mod
 from .auth import check_signup_key, current_shop, get_store, hash_token, new_shop_id, new_token
 from .config import Settings, get_settings
@@ -56,8 +60,19 @@ def create_app(settings: Settings | None = None, store: Store | None = None, mun
         app.state.stt = SttChain(settings, http)
         claude = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=1) if settings.anthropic_api_key else None
         app.state.munshi = munshi or MunshiService(settings, app.state.store, claude, app.state.stt, app.state.tts)
+        # Advisor agents (Uswa): sync code in worker threads, sharing this store and TTS via the event loop.
+        loop = asyncio.get_running_loop()
+        advisor_store.set_store(advisor_store.DatastoreStore(app.state.store, loop))
+
+        def briefing_tts(script: str) -> str | None:
+            res = asyncio.run_coroutine_threadsafe(app.state.tts.speak(script, "ur"), loop).result(120)
+            return f"{settings.public_base_url.rstrip('/')}/v1/audio/{res.key}" if res.key else None
+
+        briefing_mod.set_tts(briefing_tts)
         log.info("store=%s stt=%s tts=%s", settings.store_backend, app.state.stt.configured(), app.state.tts.languages())
         yield
+        advisor_store.set_store(None)
+        briefing_mod.set_tts(None)
         await http.aclose()
 
     app = FastAPI(title="DukanSaathi API", version=settings.app_version, lifespan=lifespan)
@@ -253,15 +268,21 @@ def create_app(settings: Settings | None = None, store: Store | None = None, mun
         data, ctype = blob
         return Response(content=data, media_type=ctype, headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
-    # ---------------------------------------------------------------- traces (Kyun? screen)
-    @app.get("/v1/agent_runs/{run_id}")
-    async def agent_run(run_id: str, shop_id: str = Depends(current_shop), store: Store = Depends(get_store)):
-        doc = await store.get(shop_id, "agent_runs", run_id)
-        if doc is None:
-            raise ApiError(404, "not_found", "no such agent run", "Record nahi mila.")
-        if "steps_json" in doc:
-            doc["steps"] = json.loads(doc.pop("steps_json"))
-        return doc
+    # ---------------------------------------------------------------- advisor agents (Uswa)
+    # /v1/jobs/nightly|morning, /v1/actions, /v1/briefing/today, /v1/agent_runs (list + one run,
+    # Munshi traces included: Kyun? screen), /v1/insights/dashboard. Same shop token as above.
+    async def job_caller(
+        request: Request, x_shop_token: str | None = Header(default=None), store: Store = Depends(get_store)
+    ) -> str | None:
+        if x_shop_token:  # owner's "Run agents now": only their own shop
+            return await current_shop(x_shop_token, store)
+        # Cloud Scheduler: OIDC token; required in production
+        await run_in_threadpool(uswa_routes.verify_scheduler_token, request, settings.environment == "prod")
+        return None
+
+    app.include_router(uswa_routes.router)
+    app.dependency_overrides[uswa_routes.shop_id_dep] = current_shop
+    app.dependency_overrides[uswa_routes.job_caller] = job_caller
 
     @app.exception_handler(Exception)
     async def unhandled(_: Request, exc: Exception) -> JSONResponse:

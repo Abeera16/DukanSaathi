@@ -39,6 +39,9 @@ class MemoryStore(Store):
     async def shop_for_token(self, token_hash: str) -> str | None:
         return self._tokens.get(token_hash)
 
+    async def list_shop_ids(self) -> list[str]:
+        return sorted(self._shops)
+
     async def get(self, shop_id: str, coll: str, doc_id: str) -> dict[str, Any] | None:
         self._check_coll(coll)
         doc = self._docs[(shop_id, coll)].get(doc_id)

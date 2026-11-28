@@ -41,6 +41,10 @@ class Store(ABC):
     @abstractmethod
     async def shop_for_token(self, token_hash: str) -> str | None: ...
 
+    async def list_shop_ids(self) -> list[str]:
+        """Every shop id (the nightly/morning agent jobs run for all shops)."""
+        raise NotImplementedError
+
     # --- per-shop documents ---------------------------------------------------------
     @abstractmethod
     async def get(self, shop_id: str, coll: str, doc_id: str) -> dict[str, Any] | None: ...

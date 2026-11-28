@@ -7,6 +7,8 @@ collection card.
 STORE=local     (default) JSON files under backend/.localdata/<shop_id>/, shop records read
                 from the seed file (SEED_SHOP_PATH) — for dev, tests and offline demos.
 STORE=firestore shops/{shopId}/actions, briefings/{date}, agent_runs/{runId}, reminder_log/{id}.
+DatastoreStore  used by app/main.py (production): the same calls on top of Esha's app.datastore,
+                so agents and Munshi share one store.
 """
 
 from __future__ import annotations
@@ -202,7 +204,117 @@ class FirestoreStore:
         self._shop(shop_id).collection("reminder_log").document(rid).set({"id": rid, **entry})
 
 
+class DatastoreStore:
+    """The production store: Uswa's sync interface over Esha's async app.datastore (memory or Firestore).
+
+    app/main.py installs it at startup, so the advisor agents read the same shops, items and records
+    that the phone syncs and Munshi writes, and their cards and traces land in the same place.
+    The routes and agent jobs are sync code running in FastAPI's thread pool; each call is
+    scheduled on the app's event loop (where the async Firestore client lives) and awaited here.
+    """
+
+    MAX_EXTRA_CHARS = 600_000  # Firestore documents are limited to 1 MiB
+
+    def __init__(self, datastore: Any, loop: Any, timeout_s: float = 60.0):
+        self.ds, self.loop, self.timeout_s = datastore, loop, timeout_s
+
+    def _run(self, coro):
+        import asyncio
+
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is self.loop:
+            coro.close()
+            raise RuntimeError("DatastoreStore is sync: call it from a worker thread, not from the event loop")
+        return asyncio.run_coroutine_threadsafe(coro, self.loop).result(self.timeout_s)
+
+    # ---- shop records (read-only here; the phone and Munshi write them)
+    def load_shop(self, shop_id: str, as_of: datetime | None = None) -> ShopData:
+        async def gather() -> dict:
+            profile = await self.ds.get_shop(shop_id) or {}
+            colls = {c: await self.ds.list(shop_id, c) for c in ("items", "customers", "suppliers", "records",
+                                                                  "reminder_log")}
+            return {"shop_id": shop_id, "profile": profile.get("profile", profile), **colls}
+
+        return ShopData(self._run(gather()), as_of=as_of)
+
+    def list_shop_ids(self) -> list[str]:
+        return self._run(self.ds.list_shop_ids())
+
+    # ---- actions
+    def save_cards(self, shop_id: str, cards: list[dict]) -> None:
+        async def put_all() -> None:
+            for c in cards:
+                await self.ds.put(shop_id, "actions", c["id"], json.loads(json.dumps(c, default=str)))
+
+        self._run(put_all())
+
+    def list_actions(self, shop_id: str, status: str | None = None) -> list[dict]:
+        cards = self._run(self.ds.list(shop_id, "actions"))
+        if status:
+            cards = [c for c in cards if c.get("status") == status]
+        return sorted(cards, key=lambda c: c.get("created_at", ""), reverse=True)
+
+    def get_action(self, shop_id: str, card_id: str) -> dict | None:
+        return self._run(self.ds.get(shop_id, "actions", card_id))
+
+    def update_action(self, shop_id: str, card_id: str, fields: dict) -> dict | None:
+        cur = self.get_action(shop_id, card_id)
+        if cur is None:
+            return None
+        cur.pop("server_updated_at", None)
+        return self._run(self.ds.put(shop_id, "actions", card_id, {**cur, **fields, "updated_at": _now()}))
+
+    # ---- briefings, runs, reminders
+    def save_briefing(self, shop_id: str, day: str, briefing: dict) -> None:
+        self._run(self.ds.put(shop_id, "briefings", day, json.loads(json.dumps(briefing, default=str))))
+
+    def get_briefing(self, shop_id: str, day: str) -> dict | None:
+        return self._run(self.ds.get(shop_id, "briefings", day))
+
+    def save_agent_run(self, shop_id: str, run: dict) -> None:
+        # Same shape as Munshi's traces: nested data as JSON strings (Firestore rejects nested arrays).
+        doc = json.loads(json.dumps({k: v for k, v in run.items() if k not in ("steps", "extra")}, default=str))
+        doc["id"] = run["run_id"]
+        doc["steps_json"] = json.dumps(run.get("steps", []), ensure_ascii=False, default=str)
+        extra = json.dumps(run.get("extra", {}), ensure_ascii=False, default=str)
+        if len(extra) > self.MAX_EXTRA_CHARS:
+            extra, doc["extra_truncated"] = "{}", True
+        doc["extra_json"] = extra
+        self._run(self.ds.put(shop_id, "agent_runs", run["run_id"], doc))
+
+    @staticmethod
+    def _decode_run(doc: dict) -> dict:
+        if "steps_json" in doc:
+            doc["steps"] = json.loads(doc.pop("steps_json"))
+        if "extra_json" in doc:
+            doc["extra"] = json.loads(doc.pop("extra_json"))
+        return doc
+
+    def get_agent_run(self, shop_id: str, run_id: str) -> dict | None:
+        doc = self._run(self.ds.get(shop_id, "agent_runs", run_id))
+        return self._decode_run(doc) if doc else None
+
+    def list_agent_runs(self, shop_id: str, limit: int = 10) -> list[dict]:
+        # Advisor runs carry started_at (ISO); Munshi traces carry created_at (epoch ms). Newest first.
+        runs = self._run(self.ds.list(shop_id, "agent_runs"))
+        runs.sort(key=lambda r: r.get("server_updated_at", 0), reverse=True)
+        return [self._decode_run(r) for r in runs[:limit]]
+
+    def add_reminder(self, shop_id: str, entry: dict) -> None:
+        rid = f"rm_{uuid.uuid4().hex[:10]}"
+        self._run(self.ds.put(shop_id, "reminder_log", rid, {"id": rid, **entry}))
+
+
 _store: Store | None = None
+
+
+def set_store(store: Store | None) -> None:
+    """app/main.py calls this at startup with a DatastoreStore; None resets to the env default."""
+    global _store
+    _store = store
 
 
 def get_store() -> Store:

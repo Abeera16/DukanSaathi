@@ -31,7 +31,19 @@ RECORD_COLUMNS = [
 
 
 def _to_pkt(series: pd.Series) -> pd.Series:
-    return pd.to_datetime(series, utc=True, format="ISO8601").dt.tz_convert(PKT)
+    """Timestamps arrive as ISO strings (seed data) or epoch milliseconds (the app's sync, plan §13)."""
+    if len(series) and series.map(lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)).all():
+        return pd.to_datetime(series.astype("int64"), unit="ms", utc=True).dt.tz_convert(PKT)
+    return pd.to_datetime(
+        series.map(lambda v: pd.Timestamp(int(v), unit="ms", tz="UTC").isoformat()
+                   if isinstance(v, (int, float)) and not isinstance(v, bool) else v),
+        utc=True, format="ISO8601").dt.tz_convert(PKT)
+
+
+def _effective(records: list[dict]) -> list[dict]:
+    """Drop reversal records and the records they cancel (same rule as app/ledger.effective_records)."""
+    reversed_ids = {r.get("reverses_id") for r in records if r.get("type") == "reversal"}
+    return [r for r in records if r.get("type") != "reversal" and r.get("id") not in reversed_ids]
 
 
 class ShopData:
@@ -61,7 +73,7 @@ class ShopData:
             self.suppliers = pd.DataFrame(columns=["id", "name", "company", "phone"])
         self.suppliers = self.suppliers.set_index("id", drop=False)
 
-        rec = pd.DataFrame(shop.get("records") or [])
+        rec = pd.DataFrame(_effective(shop.get("records") or []))
         if rec.empty:
             rec = pd.DataFrame(columns=RECORD_COLUMNS)
         for c in RECORD_COLUMNS:
@@ -71,6 +83,12 @@ class ShopData:
         rec = rec[rec["ts"] <= pd.Timestamp(self.as_of)].copy()
         rec["day"] = rec["ts"].dt.date
         rec["amount"] = pd.to_numeric(rec["amount"], errors="coerce")
+        # The app's sync sends item lines without `amount`: the value is the sum of the lines, a missing
+        # unit price taken from the catalog (same rule as app/ledger.record_value).
+        missing = rec["amount"].isna() & rec["type"].isin(["sale", "udhaar", "stock_in"])
+        if missing.any():
+            rec.loc[missing, "amount"] = [self._lines_value(i, t) for i, t in
+                                          zip(rec.loc[missing, "items"], rec.loc[missing, "type"])]
         self.records = rec.sort_values("ts").reset_index(drop=True)
 
         rl = pd.DataFrame(shop.get("reminder_log") or [])
@@ -109,19 +127,36 @@ class ShopData:
             self.first_day = self.last_day = self.as_of.date()
         self.data_days: int = (self.last_day - self.first_day).days + 1 if len(sale_days) else 0
 
+    def _catalog_price(self, item_id: Any, price_col: str) -> float | None:
+        if item_id not in self.items.index:
+            return None
+        v = self.items.at[item_id, "sale_price" if price_col == "unit_price" else "last_cost"]
+        return float(v) if v is not None and not pd.isna(v) else None
+
     @staticmethod
-    def _explode(df: pd.DataFrame, price_col: str) -> pd.DataFrame:
+    def _lines(lines: Any) -> list:
+        if isinstance(lines, str):
+            lines = json.loads(lines) if lines.strip() else None
+        return lines if isinstance(lines, list) else []  # amount-only sale ("500 ki sale"): no item lines
+
+    def _line_price(self, ln: dict, price_col: str) -> float | None:
+        price = ln.get(price_col)
+        if price is None:
+            price = ln.get("unit_price", ln.get("unit_cost"))
+        return float(price) if price is not None else self._catalog_price(ln.get("item_id"), price_col)
+
+    def _lines_value(self, lines: Any, rtype: str) -> float | None:
+        col = "unit_cost" if rtype == "stock_in" else "unit_price"
+        vals = [float(ln.get("qty") or 0) * p for ln in self._lines(lines)
+                if (p := self._line_price(ln, col)) is not None]
+        return sum(vals) if vals else None
+
+    def _explode(self, df: pd.DataFrame, price_col: str) -> pd.DataFrame:
         rows = []
         for rec in df.itertuples(index=False):
-            lines = rec.items
-            if isinstance(lines, str):
-                lines = json.loads(lines)
-            if not lines:
-                continue
-            for ln in lines:
+            for ln in self._lines(rec.items):
                 qty = float(ln.get("qty") or 0)
-                price = ln.get("unit_price", ln.get("unit_cost"))
-                price = float(price) if price is not None else None
+                price = self._line_price(ln, price_col)
                 rows.append({
                     "record_id": rec.id, "type": rec.type, "ts": rec.ts, "day": rec.day,
                     "hour": rec.ts.hour, "item_id": ln.get("item_id"), "qty": qty, price_col: price,

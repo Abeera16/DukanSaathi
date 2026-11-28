@@ -1,15 +1,13 @@
-"""Uswa's API routes (plan §14). Esha's app/main.py mounts them with:
+"""Uswa's API routes (plan §14), mounted by Esha's app/main.py and by app/dev_main.py.
 
-    from app.uswa_routes import router as uswa_router
-    app.include_router(uswa_router)
+Shop identity comes from two dependencies that app/main.py overrides:
+  shop_id_dep  -> the shop for this request. Dev: X-Shop-Id header or DEMO_SHOP_ID.
+                  Production (main.py): Esha's X-Shop-Token check (app.auth.current_shop).
+  job_caller   -> who is calling /v1/jobs/*: a shop id (the owner's "Run agents now"),
+                  or None for Cloud Scheduler, whose OIDC token is verified when
+                  JOBS_OIDC_AUDIENCE is set (audience + optional JOBS_INVOKER_EMAIL).
 
-Shop identity: Esha's X-Shop-Token middleware should set `request.state.shop_id`.
-Until it exists, the `X-Shop-Id` header or DEMO_SHOP_ID env var is used (dev only).
-
-Job endpoints (/v1/jobs/*) are called by Cloud Scheduler with an OIDC token. If
-JOBS_OIDC_AUDIENCE is set, the Bearer token is verified (audience + optional
-JOBS_INVOKER_EMAIL). The app's hidden "Run agents now" button calls the same endpoint
-with the shop token instead (allowed when request.state.shop_id is set).
+Errors use the plan's envelope {"error": {code, message_ur, message_en}} (app.errors.ApiError).
 """
 
 from __future__ import annotations
@@ -18,19 +16,20 @@ import os
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from agents.jobs import run_morning, run_nightly
 from tools.analytics import PKT, call_tool
 
+from .errors import ApiError
 from .store import get_store
 
 router = APIRouter(prefix="/v1")
 
 
-def _err(status: int, code: str, en: str, ur: str) -> HTTPException:
-    return HTTPException(status, detail={"error": {"code": code, "message_en": en, "message_ur": ur}})
+def _err(status: int, code: str, en: str, ur: str) -> ApiError:
+    return ApiError(status, code, en, ur)
 
 
 def shop_id_dep(request: Request) -> str:
@@ -47,11 +46,12 @@ def _parse_as_of(as_of: str | None) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=PKT)
 
 
-def verify_scheduler(request: Request) -> None:
-    if getattr(request.state, "shop_id", None) or request.headers.get("X-Shop-Id"):
-        return  # "Run now" from the owner's app (shop token checked by middleware)
+def verify_scheduler_token(request: Request, required: bool = False) -> None:
+    """Check Cloud Scheduler's OIDC token. Without JOBS_OIDC_AUDIENCE: allowed in dev, refused if required."""
     aud = os.getenv("JOBS_OIDC_AUDIENCE")
     if not aud:
+        if required:
+            raise _err(401, "unauthenticated", "agent jobs need JOBS_OIDC_AUDIENCE or a shop token", "Ijazat nahi")
         return  # local dev
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
@@ -68,6 +68,15 @@ def verify_scheduler(request: Request) -> None:
         raise _err(403, "forbidden", "unexpected invoker", "Ijazat nahi")
 
 
+def job_caller(request: Request) -> str | None:
+    """Dev: X-Shop-Id = the owner's "Run agents now" for that shop; otherwise the scheduler."""
+    sid = getattr(request.state, "shop_id", None) or request.headers.get("X-Shop-Id")
+    if sid:
+        return sid
+    verify_scheduler_token(request)
+    return None
+
+
 # ---------------------------------------------------------------- jobs
 class JobBody(BaseModel):
     shop_ids: list[str] | None = None   # Scheduler: omit for all shops
@@ -76,18 +85,17 @@ class JobBody(BaseModel):
     stage_b: bool = True
 
 
-def _job_shops(request: Request, body: JobBody) -> list[str]:
-    sid = getattr(request.state, "shop_id", None) or request.headers.get("X-Shop-Id")
-    if sid:
-        return [sid]
+def _job_shops(caller: str | None, body: JobBody) -> list[str]:
+    if caller:
+        return [caller]  # an owner can only run agents for their own shop
     return body.shop_ids or get_store().list_shop_ids()
 
 
-@router.post("/jobs/nightly", dependencies=[Depends(verify_scheduler)])
-def jobs_nightly(request: Request, body: JobBody | None = None):
+@router.post("/jobs/nightly")
+def jobs_nightly(body: JobBody | None = None, caller: str | None = Depends(job_caller)):
     body = body or JobBody()
     results = []
-    for sid in _job_shops(request, body):
+    for sid in _job_shops(caller, body):
         try:
             results.append(run_nightly(sid, as_of=_parse_as_of(body.as_of), with_collection=body.with_collection,
                                        use_stage_b=body.stage_b))
@@ -96,11 +104,11 @@ def jobs_nightly(request: Request, body: JobBody | None = None):
     return {"results": results}
 
 
-@router.post("/jobs/morning", dependencies=[Depends(verify_scheduler)])
-def jobs_morning(request: Request, body: JobBody | None = None):
+@router.post("/jobs/morning")
+def jobs_morning(body: JobBody | None = None, caller: str | None = Depends(job_caller)):
     body = body or JobBody()
     results = []
-    for sid in _job_shops(request, body):
+    for sid in _job_shops(caller, body):
         try:
             results.append(run_morning(sid, as_of=_parse_as_of(body.as_of), use_stage_b=body.stage_b))
         except Exception as e:

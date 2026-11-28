@@ -65,11 +65,16 @@ def build_briefing(shop: ShopData, cards: list[ActionCard | dict],
             "sales_evidence_id": sales.get("evidence_id"), "created_at": shop.as_of.isoformat()}
 
 
+_tts: Callable[[str], str | None] | None = None
+
+
+def set_tts(fn: Callable[[str], str | None] | None) -> None:
+    """app/main.py installs Esha's TtsService here: script -> audio URL (or None)."""
+    global _tts
+    _tts = fn
+
+
 def default_tts() -> Callable[[str], str | None] | None:
-    """Esha's /v1/tts lives in app/tts.py (ElevenLabs + Cloud Storage cache). Use it if present."""
-    try:
-        from app.tts import synthesize  # type: ignore
-    except Exception:
-        return None
-    return synthesize
+    """The TTS installed by app/main.py, or None (dev server, tests: briefing without audio)."""
+    return _tts
 

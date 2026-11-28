@@ -59,7 +59,12 @@ New fields:
 - `POST /v1/actions/{id}/status` body: `{status, outcome?, edited_text?}`. `executed` on a collection reminder also writes `reminder_log`.
 - `POST /v1/jobs/nightly|morning` body: `{shop_ids?, as_of?, with_collection?, stage_b?}`. `as_of` is the demo-date control.
 - `GET /v1/insights/dashboard` also accepts `as_of` and returns `shop {name, city}`.
-- Shop identity: until Esha's X-Shop-Token middleware sets `request.state.shop_id`, the dev server accepts an `X-Shop-Id` header.
+- The advisor routes are mounted in `app/main.py` and use the same `X-Shop-Token` as the rest of the API (`app.auth.current_shop`). The `X-Shop-Id` header works only on the dev server (`app/dev_main.py`, the demo console).
+- `POST /v1/jobs/*`: with a shop token, it runs that shop only (the owner's "Run agents now"); without one, it is Cloud Scheduler and needs a valid OIDC token. With `ENVIRONMENT=prod` and no `JOBS_OIDC_AUDIENCE` set, scheduler calls are refused.
+- One `GET /v1/agent_runs/{id}` now serves both advisor runs and Munshi traces (`steps_json` / `extra_json` decoded). The duplicate route in `main.py` was removed. **[team: Esha]**
+- Errors from the advisor routes now use the §14 envelope `{"error": {code, message_ur, message_en}}`.
+- Esha's store got one additive method, `list_shop_ids()` (memory + Firestore), so the nightly job can run for every shop. **[team: Esha]**
+- The analytics now read app-synced records as sent: `created_at` in epoch ms, `amount` missing when item lines are given (summed from the lines, falling back to catalog price), `reversal` records cancel what they reverse (same rule as `app/ledger.py`).
 
 ## §16 Prompts and guardrails
 

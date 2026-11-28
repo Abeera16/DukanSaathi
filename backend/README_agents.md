@@ -55,7 +55,7 @@ curl -X POST localhost:8080/v1/jobs/nightly -H 'Content-Type: application/json' 
 
 - **Built:** 16 analytics tools; Mashwara, Jaanch, Wasooli and Khareedari; briefing; all §14 routes; seed data and planted situations; discovery eval; voice-eval cases; demo page.
 - **Measured with real Claude** (earlier Sonnet setup): 5.6/7 planted situations found on average over 5 runs, about $0.30 per night. **Not yet re-measured with the Haiku/low-effort setup.**
-- **Waiting on Esha's Google Cloud project:** a real Firestore connection (tested against a fake only), Cloud Scheduler (`deploy/scheduler.sh`), briefing audio (`app/tts.py`), Cloud Run deploy (one `include_router` line).
+- **Waiting on Esha's Google Cloud project:** a real Firestore connection (tested against a fake only), Cloud Scheduler (`deploy/scheduler.sh`), briefing audio (wired to her TtsService; needs a TTS key), Cloud Run deploy. (The routes are already mounted in `app/main.py`.)
 - **Tests:** the latest test files (model policy, Firestore) are written but haven't been run since the last changes. Run `../.venv/bin/python -m pytest -q` in `backend/`; it's free and uses no credits.
 
 ## Demo console (web page)
@@ -75,7 +75,7 @@ open http://localhost:8080/ui/
 
 ## For Esha (integration)
 
-- Mount the router in `app/main.py` with `app.include_router(uswa_router)`. The X-Shop-Token middleware should set `request.state.shop_id`.
+- Done: `app/main.py` mounts the router, swaps in `X-Shop-Token` auth, and runs the agents on Esha's store through `app.store.DatastoreStore` (briefing audio via her `TtsService`). `app/dev_main.py` stays as the token-free demo server on the seed shop.
 - `briefing.default_tts()` imports `synthesize(text) -> audio_url` from `app/tts.py` if that exists. Without it, briefings have `audio_url: null`.
 - `runtime.run_agent(...)` is called from `mashwara.py` and `wasooli.py`. Keep that signature or adapt those two call sites.
 

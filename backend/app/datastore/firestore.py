@@ -56,6 +56,9 @@ class FirestoreStore(Store):
         snap = await self._db.collection("shop_tokens").document(token_hash).get()
         return snap.to_dict().get("shop_id") if snap.exists else None
 
+    async def list_shop_ids(self) -> list[str]:
+        return [snap.id async for snap in self._db.collection("shops").select([]).stream()]
+
     async def get(self, shop_id: str, coll: str, doc_id: str) -> dict[str, Any] | None:
         snap = await self._doc(shop_id, coll, doc_id).get()
         return snap.to_dict() if snap.exists else None
