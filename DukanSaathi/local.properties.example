@@ -1,0 +1,6 @@
+# Copy to local.properties (git-ignored) and fill in. Android Studio also writes sdk.dir here.
+# sdk.dir=/path/to/Android/sdk
+
+# Backend (your partner's server). Leave empty to run fully offline — the app works without it.
+dukansaathi.apiBaseUrl=https://api.example.com/
+dukansaathi.apiKey=

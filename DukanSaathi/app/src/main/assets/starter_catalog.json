@@ -1,0 +1,324 @@
+[
+ {
+  "name": "Dalda Cooking Oil 1L",
+  "category": "Ghee & tail",
+  "unit": "bottle",
+  "price": 590,
+  "aliases": "dalda,tail,ڈالڈا"
+ },
+ {
+  "name": "Dalda Banaspati 1kg",
+  "category": "Ghee & tail",
+  "unit": "pack",
+  "price": 620,
+  "aliases": "banaspati,ghee,گھی"
+ },
+ {
+  "name": "Habib Cooking Oil 1L",
+  "category": "Ghee & tail",
+  "unit": "bottle",
+  "price": 560,
+  "aliases": "habib"
+ },
+ {
+  "name": "Olpers Milk 1L",
+  "category": "Doodh",
+  "unit": "pc",
+  "price": 370,
+  "aliases": "olpers,doodh,دودھ"
+ },
+ {
+  "name": "Nestlé Milkpak 1L",
+  "category": "Doodh",
+  "unit": "pc",
+  "price": 360,
+  "aliases": "milkpak,nestle"
+ },
+ {
+  "name": "Nestlé Everyday 220g",
+  "category": "Doodh",
+  "unit": "pack",
+  "price": 330,
+  "aliases": "everyday,nestle everyday"
+ },
+ {
+  "name": "Tapal Danedar 190g",
+  "category": "Chai",
+  "unit": "pack",
+  "price": 470,
+  "aliases": "tapal,danedar,chai,ٹپال"
+ },
+ {
+  "name": "Lipton Yellow Label 95g",
+  "category": "Chai",
+  "unit": "pack",
+  "price": 260,
+  "aliases": "lipton"
+ },
+ {
+  "name": "Tapal Family Mixture 190g",
+  "category": "Chai",
+  "unit": "pack",
+  "price": 450,
+  "aliases": "family mixture"
+ },
+ {
+  "name": "Chakki Atta 10 kg",
+  "category": "Atta & chawal",
+  "unit": "bori",
+  "price": 1150,
+  "aliases": "atta,aata,آٹا"
+ },
+ {
+  "name": "Cheeni (khuli)",
+  "category": "Atta & chawal",
+  "unit": "kg",
+  "price": 160,
+  "aliases": "cheeni,sugar,چینی"
+ },
+ {
+  "name": "Basmati Chawal",
+  "category": "Atta & chawal",
+  "unit": "kg",
+  "price": 390,
+  "aliases": "chawal,basmati,چاول"
+ },
+ {
+  "name": "Sela Chawal",
+  "category": "Atta & chawal",
+  "unit": "kg",
+  "price": 330,
+  "aliases": "sela"
+ },
+ {
+  "name": "Daal Chana",
+  "category": "Daal",
+  "unit": "kg",
+  "price": 250,
+  "aliases": "chana,daal chana,دال"
+ },
+ {
+  "name": "Daal Masoor",
+  "category": "Daal",
+  "unit": "kg",
+  "price": 290,
+  "aliases": "masoor"
+ },
+ {
+  "name": "Daal Mash",
+  "category": "Daal",
+  "unit": "kg",
+  "price": 420,
+  "aliases": "mash"
+ },
+ {
+  "name": "Daal Moong",
+  "category": "Daal",
+  "unit": "kg",
+  "price": 340,
+  "aliases": "moong"
+ },
+ {
+  "name": "Kala Chana",
+  "category": "Daal",
+  "unit": "kg",
+  "price": 260,
+  "aliases": "kala chana"
+ },
+ {
+  "name": "Shan Biryani Masala",
+  "category": "Masala",
+  "unit": "pc",
+  "price": 140,
+  "aliases": "shan,biryani,شان"
+ },
+ {
+  "name": "Shan Qorma Masala",
+  "category": "Masala",
+  "unit": "pc",
+  "price": 130,
+  "aliases": "qorma"
+ },
+ {
+  "name": "National Namak 800g",
+  "category": "Masala",
+  "unit": "pc",
+  "price": 70,
+  "aliases": "namak,salt,نمک"
+ },
+ {
+  "name": "Lal Mirch 200g",
+  "category": "Masala",
+  "unit": "pack",
+  "price": 220,
+  "aliases": "mirch,lal mirch"
+ },
+ {
+  "name": "Haldi 200g",
+  "category": "Masala",
+  "unit": "pack",
+  "price": 180,
+  "aliases": "haldi"
+ },
+ {
+  "name": "Dhania Powder 200g",
+  "category": "Masala",
+  "unit": "pack",
+  "price": 160,
+  "aliases": "dhania"
+ },
+ {
+  "name": "Peek Freans Sooper",
+  "category": "Biscuit",
+  "unit": "pack",
+  "price": 55,
+  "aliases": "sooper,biscuit"
+ },
+ {
+  "name": "Peek Freans Rio",
+  "category": "Biscuit",
+  "unit": "pack",
+  "price": 40,
+  "aliases": "rio"
+ },
+ {
+  "name": "Candi Biscuit",
+  "category": "Biscuit",
+  "unit": "pack",
+  "price": 50,
+  "aliases": "candi"
+ },
+ {
+  "name": "Lays Classic",
+  "category": "Snacks",
+  "unit": "pack",
+  "price": 70,
+  "aliases": "lays,chips"
+ },
+ {
+  "name": "Kurkure",
+  "category": "Snacks",
+  "unit": "pack",
+  "price": 50,
+  "aliases": "kurkure"
+ },
+ {
+  "name": "Surf Excel 500g",
+  "category": "Safai",
+  "unit": "pack",
+  "price": 420,
+  "aliases": "surf"
+ },
+ {
+  "name": "Ariel 500g",
+  "category": "Safai",
+  "unit": "pack",
+  "price": 450,
+  "aliases": "ariel"
+ },
+ {
+  "name": "Lux Soap",
+  "category": "Safai",
+  "unit": "pc",
+  "price": 145,
+  "aliases": "lux,sabun,صابن"
+ },
+ {
+  "name": "Lifebuoy Soap",
+  "category": "Safai",
+  "unit": "pc",
+  "price": 125,
+  "aliases": "lifebuoy"
+ },
+ {
+  "name": "Max Bar",
+  "category": "Safai",
+  "unit": "pc",
+  "price": 80,
+  "aliases": "max"
+ },
+ {
+  "name": "Harpic 500ml",
+  "category": "Safai",
+  "unit": "bottle",
+  "price": 390,
+  "aliases": "harpic"
+ },
+ {
+  "name": "Colgate 100g",
+  "category": "Personal care",
+  "unit": "pc",
+  "price": 230,
+  "aliases": "colgate,toothpaste"
+ },
+ {
+  "name": "Sunsilk Shampoo Sachet",
+  "category": "Personal care",
+  "unit": "pc",
+  "price": 15,
+  "aliases": "sunsilk"
+ },
+ {
+  "name": "Pampers Small",
+  "category": "Personal care",
+  "unit": "pack",
+  "price": 95,
+  "aliases": "pampers"
+ },
+ {
+  "name": "Nestlé Pure Life 1.5L",
+  "category": "Mashroob",
+  "unit": "bottle",
+  "price": 110,
+  "aliases": "pani,water,pure life"
+ },
+ {
+  "name": "Coca-Cola 1.5L",
+  "category": "Mashroob",
+  "unit": "bottle",
+  "price": 230,
+  "aliases": "coke,cola"
+ },
+ {
+  "name": "Rooh Afza 800ml",
+  "category": "Mashroob",
+  "unit": "bottle",
+  "price": 450,
+  "aliases": "rooh afza"
+ },
+ {
+  "name": "Tang 500g",
+  "category": "Mashroob",
+  "unit": "pack",
+  "price": 680,
+  "aliases": "tang"
+ },
+ {
+  "name": "Anday (darjan)",
+  "category": "Fresh",
+  "unit": "dozen",
+  "price": 380,
+  "aliases": "anday,eggs,انڈے"
+ },
+ {
+  "name": "Double Roti",
+  "category": "Fresh",
+  "unit": "pc",
+  "price": 160,
+  "aliases": "bread,double roti"
+ },
+ {
+  "name": "Matchbox",
+  "category": "Ghar",
+  "unit": "pc",
+  "price": 10,
+  "aliases": "maachis"
+ },
+ {
+  "name": "Mosquito Coil",
+  "category": "Ghar",
+  "unit": "pack",
+  "price": 90,
+  "aliases": "coil"
+ }
+]
