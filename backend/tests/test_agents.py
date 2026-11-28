@@ -25,7 +25,7 @@ from agents.briefing import build_briefing, rank  # noqa: E402
 from agents.cards import ActionCard, Evidence  # noqa: E402
 from agents.mashwara import run_mashwara  # noqa: E402
 from agents.wasooli import in_quiet_hours, run_wasooli  # noqa: E402
-from app.store import LocalStore  # noqa: E402
+from app.datastore import LocalStore  # noqa: E402
 from tools.analytics import PKT, ShopData  # noqa: E402
 
 END = date(2026, 11, 27)

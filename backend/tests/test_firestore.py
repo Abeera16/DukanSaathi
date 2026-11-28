@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "seed"))
 from generate_shop import generate  # noqa: E402
 from load_to_firestore import load  # noqa: E402
 
-from app.store import FirestoreStore  # noqa: E402
+from app.datastore import FirestoreStore  # noqa: E402
 from tools.analytics import PKT, ShopData, call_tool  # noqa: E402
 
 from .fake_firestore import FakeFirestore  # noqa: E402
