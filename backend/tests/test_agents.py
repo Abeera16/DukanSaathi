@@ -298,8 +298,14 @@ def test_nightly_job_and_api(tmp_path, raw_shop, monkeypatch):
     import app.store as store_mod
     from fastapi.testclient import TestClient
 
-    from app.dev_main import app
+    from fastapi import FastAPI
 
+    from app.errors import ApiError, api_error_handler
+    from app.uswa_routes import router
+
+    app = FastAPI()  # the router on its own (main.py adds X-Shop-Token auth; tested in tests/munshi/)
+    app.add_exception_handler(ApiError, api_error_handler)
+    app.include_router(router)
     monkeypatch.setattr(store_mod, "_store", store)
     c = TestClient(app)
     h = {"X-Shop-Id": "demo_shop"}

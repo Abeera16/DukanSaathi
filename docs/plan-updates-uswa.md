@@ -13,7 +13,7 @@ Changes marked **[team]** affect Esha or Abeera; please mention them in the team
 | §6.4 Wasooli | Claude Haiku 5.5 | Haiku 5.5, **effort low**; Sonnet (low) fallback |
 | §6.5 Khareedari | Gemini Flash (stretch) | **Built.** Claude Haiku 5.5 (low); Sonnet (low) fallback |
 | §12 Tech stack | Gemini API row | Remove. Claude API covers all agents |
-| §20 Google Cloud usage | Gemini API (Jaanch, Khareedari) | Remove the Gemini row. Google usage = Cloud Run, Firestore, Cloud Scheduler, Cloud Storage, Secret Manager. **Esha: confirm the DevFest rules accept this (no Google AI)** |
+| §20 Google Cloud usage | Gemini API (Jaanch, Khareedari) | The agents no longer use Gemini. Esha's speech-to-text chain does (fallback STT), so Google AI is still used for voice. Google usage = Firestore, Gemini API (STT), plus Cloud Run / Scheduler / Storage / Secret Manager if deployed there (`render.yaml` deploys to Render instead). **Esha: confirm for DevFest** |
 | §26 Jury Q&A, "Isn't the AI going to make up numbers?" | "A second model (Gemini) … verifies every card" | "Code checks every number against the tool output, and a separate review checks every card; rejected cards never reach the owner" |
 | §28 Open decisions | Gemini model ID (Uswa) | Closed: no Gemini. Fallback is set in `.env` (`CLAUDE_FALLBACK_MODEL`) |
 
@@ -59,9 +59,11 @@ New fields:
 - `POST /v1/actions/{id}/status` body: `{status, outcome?, edited_text?}`. `executed` on a collection reminder also writes `reminder_log`.
 - `POST /v1/jobs/nightly|morning` body: `{shop_ids?, as_of?, with_collection?, stage_b?}`. `as_of` is the demo-date control.
 - `GET /v1/insights/dashboard` also accepts `as_of` and returns `shop {name, city}`.
-- The advisor routes are mounted in `app/main.py` and use the same `X-Shop-Token` as the rest of the API (`app.auth.current_shop`). The `X-Shop-Id` header works only on the dev server (`app/dev_main.py`, the demo console).
+- The advisor routes are mounted in `app/main.py` and use the same `X-Shop-Token` as the rest of the API (`app.auth.current_shop`). There is no separate dev server any more; the owner console is served at `/ui` when `DEMO_MODE=true`.
 - `POST /v1/jobs/*`: with a shop token, it runs that shop only (the owner's "Run agents now"); without one, it is Cloud Scheduler and needs a valid OIDC token. With `ENVIRONMENT=prod` and no `JOBS_OIDC_AUDIENCE` set, scheduler calls are refused.
 - One `GET /v1/agent_runs/{id}` now serves both advisor runs and Munshi traces (`steps_json` / `extra_json` decoded). The duplicate route in `main.py` was removed. **[team: Esha]**
+- §13.3 Item: new optional `pack_size` (units per carton, orders round to it) and `name_ur`. **[team: Abeera]**
+- `seed/push_to_app.py` loads the 6-week demo shop through `/v1/shops` + `/v1/sync/push`. It adds one opening-stock `stock_in` record, because the server derives stock from records.
 - Errors from the advisor routes now use the §14 envelope `{"error": {code, message_ur, message_en}}`.
 - Esha's store got one additive method, `list_shop_ids()` (memory + Firestore), so the nightly job can run for every shop. **[team: Esha]**
 - The analytics now read app-synced records as sent: `created_at` in epoch ms, `amount` missing when item lines are given (summed from the lines, falling back to catalog price), `reversal` records cancel what they reverse (same rule as `app/ledger.py`).

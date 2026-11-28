@@ -35,6 +35,8 @@ class Item(Wire):
     stock_qty: float = 0
     category: str | None = None
     is_active: bool = True
+    name_ur: str | None = None  # Urdu-script name (catalog), for cards and briefings
+    pack_size: int | None = Field(default=None, ge=1, description="units per carton/pack; orders round to it")
     updated_at: int = Field(ge=0, description="client epoch ms")
 
 

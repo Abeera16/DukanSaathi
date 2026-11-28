@@ -27,7 +27,7 @@ This is Uswa's section of the project README; paste it in when the main `README.
 
 Every agent (Mashwara, Wasooli, Khareedari) and the Jaanch Stage B check run on **Claude Haiku 5.5 at low effort**.
 **Claude Sonnet 5.5 at low effort is used only as a fallback**: if Haiku refuses, is overloaded or rate-limited, or the
-connection fails, the same conversation continues on Sonnet (`agent_runs.fallback_used` records it). Change this in `.env`
+connection fails, the same conversation continues on Sonnet (`agent_runs.fallback_used` records it). Change this in `backend/.env`
 with `CLAUDE_PRIMARY_MODEL`, `CLAUDE_FALLBACK_MODEL`, `AGENT_EFFORT` and `FALLBACK_EFFORT`.
 
 Trade-off: the checker now runs on the same model as the agents, so the independent part of the check is Stage A (code
@@ -36,36 +36,38 @@ check every card", not "a different model checks it".
 
 ## Run it
 
-```bash
-python3.12 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
-.venv/bin/python seed/generate_shop.py --end-date 2026-11-27     # writes seed/out/demo_shop.json
-cd backend && ../.venv/bin/python -m pytest -q                    # 38 tests, no keys needed
-../.venv/bin/uvicorn app.dev_main:app --port 8080                 # dev server for these routes only
-```
-
-To run the real agents, put `ANTHROPIC_API_KEY` in `.env` (the only key needed), then:
+Everything runs on the one app server (`app/main.py`), configured by `backend/.env`.
 
 ```bash
-curl -X POST localhost:8080/v1/jobs/nightly -H 'Content-Type: application/json' \
-  -d '{"shop_ids":["demo_shop"],"as_of":"2026-11-27T23:30:00","with_collection":true}'
-.venv/bin/python eval/run_agent_discovery_eval.py --runs 5
+python3.12 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
+cp backend/.env.example backend/.env       # fill in ANTHROPIC_API_KEY, and DEMO_MODE=true for /ui
+cd backend && ../.venv/bin/python -m pytest -q
+../.venv/bin/uvicorn app.main:app --port 8000
 ```
+
+In a second terminal, from the repo root, load the 6-week demo shop through the real API (signup + sync):
+
+```bash
+.venv/bin/python seed/push_to_app.py
+```
+
+It prints the shop token and a link, `http://localhost:8000/ui/#token=...`. "Run night agents" calls Claude (uses credits).
+With `STORE_BACKEND=memory` the shop lives only while the server runs, so run `push_to_app.py` again after a restart.
+
+Discovery eval: `.venv/bin/python eval/run_agent_discovery_eval.py --tools-only` (free), `--runs 5` (uses credits).
 
 ## Status (28 Nov)
 
 - **Built:** 16 analytics tools; Mashwara, Jaanch, Wasooli and Khareedari; briefing; all §14 routes; seed data and planted situations; discovery eval; voice-eval cases; demo page.
 - **Measured with real Claude** (earlier Sonnet setup): 5.6/7 planted situations found on average over 5 runs, about $0.30 per night. **Not yet re-measured with the Haiku/low-effort setup.**
 - **Waiting on Esha's Google Cloud project:** a real Firestore connection (tested against a fake only), Cloud Scheduler (`deploy/scheduler.sh`), briefing audio (wired to her TtsService; needs a TTS key), Cloud Run deploy. (The routes are already mounted in `app/main.py`.)
-- **Tests:** the latest test files (model policy, Firestore) are written but haven't been run since the last changes. Run `../.venv/bin/python -m pytest -q` in `backend/`; it's free and uses no credits.
+- **Tests:** 157 pass (Uswa's and Esha's), run offline with no API key. Run `../.venv/bin/python -m pytest -q` in `backend/`.
 
 ## Demo console (web page)
 
-A minimal web page for testing and recording the demo before the Android app is ready. It isn't the real app; that's Abeera's.
-
-```bash
-cd backend && ../.venv/bin/uvicorn app.dev_main:app --port 8080
-open http://localhost:8080/ui/
-```
+A web page for testing and recording the demo before the Android app is ready (the real app is Abeera's).
+The app server serves it at `/ui` when `DEMO_MODE=true`. It uses the shop's `X-Shop-Token`, like the phone.
+Open it with the link `seed/push_to_app.py` prints, or click the key button and paste a token.
 
 - **Aaj ke kaam**: morning briefing (with "Suno" read-aloud) and action cards with Haan / Badlo / Nahi / Kyun?
 - **Udhaar**: Wasooli's remind / wait / escalate decisions and the due/overdue table
@@ -75,8 +77,9 @@ open http://localhost:8080/ui/
 
 ## For Esha (integration)
 
-- Done: `app/main.py` mounts the router, swaps in `X-Shop-Token` auth, and runs the agents on Esha's store through `app.store.DatastoreStore` (briefing audio via her `TtsService`). `app/dev_main.py` stays as the token-free demo server on the seed shop.
-- `briefing.default_tts()` imports `synthesize(text) -> audio_url` from `app/tts.py` if that exists. Without it, briefings have `audio_url: null`.
+- Done: `app/main.py` mounts the router, swaps in `X-Shop-Token` auth, and runs the agents on Esha's store through `app.store.DatastoreStore` (briefing audio via her `TtsService`). The console is served at `/ui` (DEMO_MODE only). `backend/.env` is loaded into the environment at startup for the agents (never under pytest).
+- Briefing audio: `main.py` installs a hook (`briefing.set_tts`) that calls `TtsService.speak(script, "ur")`. Without TTS keys, `audio_url` is null.
+- `Item` gained two optional fields, `pack_size` and `name_ur` (orders round to whole packs). **Abeera:** add them to the Room entity.
 - `runtime.run_agent(...)` is called from `mashwara.py` and `wasooli.py`. Keep that signature or adapt those two call sites.
 
 ## For Abeera (app)

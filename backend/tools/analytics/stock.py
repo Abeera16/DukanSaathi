@@ -124,7 +124,7 @@ def stock_cover(shop: ShopData, top_n_risk: int = 10, item_id: str | None = None
     cutoff = float(np.quantile(probs, 0.9)) if len(probs) else 1.0
     for r in rows:
         r["at_risk"] = bool((r["stockout_prob"] or 0) >= cutoff and (r["expected_shortfall_units"] or 0) >= 1)
-    rows.sort(key=lambda r: ((r["stockout_prob"] or 0), r["lost_sales_rs"] or 0), reverse=True)
+    rows.sort(key=lambda r: (-(r["stockout_prob"] or 0), -(r["lost_sales_rs"] or 0), r["item_id"]))
     data = {
         "risk_cutoff_prob": r2(cutoff, 3),
         "n_items": len(rows), "n_at_risk": sum(r["at_risk"] for r in rows),
@@ -186,7 +186,7 @@ def reorder_suggestions(shop: ShopData, supplier_id: str) -> dict:
             "line_cost_rs": rs(qty * cost) if cost else None,
             "impact_rs": rs(short * margin), "reason": "; ".join(reasons) or "top up to cover the cycle",
         })
-    lines.sort(key=lambda r: r["impact_rs"] or 0, reverse=True)
+    lines.sort(key=lambda r: (-(r["impact_rs"] or 0), r["item_id"]))  # ties: stable across stores
     data = {
         "supplier_id": supplier_id, "supplier": shop.supplier_label(supplier_id),
         "phone": shop.suppliers.at[supplier_id, "phone"], "next_visit": nxt, "days_to_next_visit": t,

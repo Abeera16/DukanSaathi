@@ -90,13 +90,14 @@
 <header>
   <div>
     <h1 id="shopName">Dukaan agents</h1>
-    <div class="sub" id="shopSub">Demo console for the advisor agents (Uswa)</div>
+    <div class="sub" id="shopSub">Owner console for the advisor agents</div>
   </div>
   <div class="controls">
     <label>Demo date <input type="datetime-local" id="asOf"></label>
     <label><input type="checkbox" id="stageB" checked> Second-model check (Stage B)</label>
     <button class="primary" id="runNight">▶ Run night agents</button>
     <button class="ghost" id="runMorning">☀ Run morning (Wasooli)</button>
+    <button class="ghost" id="switchShop" title="Use another shop token">🔑 Shop</button>
   </div>
 </header>
 <nav>
@@ -135,8 +136,19 @@
 <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
 
 <script>
-const SHOP = new URLSearchParams(location.search).get("shop") || "demo_shop";
-const H = { "X-Shop-Id": SHOP, "Content-Type": "application/json" };
+// Shop token (the same X-Shop-Token the phone app uses). It can arrive once in the URL fragment
+// (#token=..., never sent to the server or logs), then lives in this browser's localStorage.
+const TOKEN_KEY = "dukaan_shop_token";
+(function takeTokenFromFragment() {
+  const t = new URLSearchParams(location.hash.slice(1)).get("token");
+  if (t) { localStorage.setItem(TOKEN_KEY, t); history.replaceState(null, "", location.pathname + location.search); }
+})();
+function askToken() {
+  const t = prompt("Paste the shop token (X-Shop-Token).\nseed/push_to_app.py prints one for the demo shop.");
+  if (t && t.trim()) { localStorage.setItem(TOKEN_KEY, t.trim()); location.reload(); }
+}
+if (!localStorage.getItem(TOKEN_KEY)) askToken();
+const H = { "X-Shop-Token": localStorage.getItem(TOKEN_KEY) || "", "Content-Type": "application/json" };
 const ICON = { restock: "📦", lost_demand: "🙋", collect: "💰", order: "🧾", price_review: "🏷️", slow_mover: "🐢",
                trend: "📉", missing_regular: "👤" };
 const URG = { today: ["Aaj", "r"], this_week: ["Is hafte", "a"], later: ["Baad mein", "g"] };
@@ -414,6 +426,7 @@ async function runJob(kind) {
 }
 $("runNight").onclick = () => runJob("nightly");
 $("runMorning").onclick = () => runJob("morning");
+$("switchShop").onclick = askToken;
 $("asOf").onchange = () => refresh();
 
 async function refresh() {
@@ -423,7 +436,10 @@ async function refresh() {
       $("asOf").value = d0.last_day + "T23:30";
     }
     await loadDashboard(); await Promise.all([loadCards(), loadBriefing(), loadRuns()]); }
-  catch (e) { status("Could not reach the backend: " + esc(e.message), "err"); }
+  catch (e) {
+    if (e.status === 401) { status("Shop token is missing or wrong. Click 🔑 Shop to paste it.", "err"); return; }
+    status("Could not reach the backend: " + esc(e.message), "err");
+  }
 }
 refresh();
 </script>

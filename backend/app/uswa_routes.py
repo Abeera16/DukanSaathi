@@ -1,8 +1,9 @@
-"""Uswa's API routes (plan §14), mounted by Esha's app/main.py and by app/dev_main.py.
+"""Uswa's API routes (plan §14), mounted by app/main.py.
 
 Shop identity comes from two dependencies that app/main.py overrides:
-  shop_id_dep  -> the shop for this request. Dev: X-Shop-Id header or DEMO_SHOP_ID.
-                  Production (main.py): Esha's X-Shop-Token check (app.auth.current_shop).
+  shop_id_dep  -> the shop for this request: Esha's X-Shop-Token check (app.auth.current_shop).
+                  The fallback below (X-Shop-Id / DEMO_SHOP_ID) is only for unit tests that
+                  mount this router on its own.
   job_caller   -> who is calling /v1/jobs/*: a shop id (the owner's "Run agents now"),
                   or None for Cloud Scheduler, whose OIDC token is verified when
                   JOBS_OIDC_AUDIENCE is set (audience + optional JOBS_INVOKER_EMAIL).

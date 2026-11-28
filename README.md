@@ -40,7 +40,7 @@ FastAPI backend on Cloud Run                                   [Esha + Uswa]
   tools/analytics/ ── 16 pure-Python tools (pandas/scipy)      [Uswa]
         │
 Firestore (shop data, cards, traces) · Cloud Storage (audio) · Cloud Scheduler · Secret Manager
-Claude API (all agents) · ElevenLabs (speech-to-text, Urdu text-to-speech)
+Claude API (all agents) · speech: ElevenLabs, Groq, Gemini, Uplift
 ```
 
 ## Repository layout
@@ -48,35 +48,40 @@ Claude API (all agents) · ElevenLabs (speech-to-text, Urdu text-to-speech)
 ```
 .
 ├─ README.md                 this file
-├─ .env.example              copy to .env (never commit .env)
 ├─ docs/plan-updates-uswa.md changes to make in plan.md (models, schema, API)
 ├─ backend/                  FastAPI + agents + analytics          (Esha + Uswa)
-│  ├─ app/                   routes (uswa_routes.py), storage, dev server, demo page (static/)
+│  ├─ app/                   main.py (the server), routes, auth, sync, speech, storage, owner console (static/)
 │  ├─ agents/                runtime, mashwara, jaanch, wasooli, khareedari, briefing, jobs, prompts/
 │  ├─ tools/analytics/       16 analytics tools + registry
-│  ├─ tests/                 pytest (analytics, agents with a scripted fake model, Firestore fake)
+│  ├─ tests/                 pytest: analytics, agents (fake model), Munshi, sync, API (157 tests, no keys)
 │  ├─ deploy/scheduler.sh    Cloud Scheduler jobs (23:30 / 07:30 PKT)
+│  ├─ .env.example           copy to backend/.env (never commit .env)
 │  ├─ requirements.txt
 │  └─ README_agents.md       details of the advisor/collection/ordering part
-├─ seed/                     starter catalog, demo shop generator, planted situations, Firestore loader
+├─ seed/                     catalog, demo shop generator, planted situations, push_to_app.py (load via the API)
 ├─ eval/                     discovery eval (agents) + utterances.jsonl (voice eval cases)
 └─ android/                  Android app                           (Abeera, to be added)
 ```
 
 ## Quick start (backend, local)
 
-Needs Python 3.12.
+Needs Python 3.12. One server (`backend/app/main.py`), one config file (`backend/.env`).
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/pip install -r backend/requirements.txt
-cp .env.example .env                  # then paste your ANTHROPIC_API_KEY into .env
-.venv/bin/python seed/generate_shop.py --end-date 2026-11-27
-cd backend && ../.venv/bin/uvicorn app.dev_main:app --port 8080
+.venv/bin/pip install -r backend/requirements-dev.txt
+cp backend/.env.example backend/.env      # fill in ANTHROPIC_API_KEY (+ speech keys); DEMO_MODE=true for the consoles
+cd backend && ../.venv/bin/uvicorn app.main:app --port 8000
 ```
 
-- Demo console: http://localhost:8080/ui/ (dashboard, "Run night agents", cards with Haan/Nahi/Kyun?, agent traces)
-- API explorer: http://localhost:8080/docs
+In a second terminal (repo root), load the 6-week demo shop through the real API:
+```bash
+.venv/bin/python seed/push_to_app.py      # prints the shop token and the owner-console link
+```
+
+- Owner console (advisor agents): the `http://localhost:8000/ui/#token=...` link printed above
+- Munshi voice console: http://localhost:8000/demo
+- API explorer: http://localhost:8000/docs
 
 **Run the tests** (free, no API key needed):
 ```bash
@@ -89,26 +94,35 @@ cd backend && ../.venv/bin/python -m pytest -q
 .venv/bin/python eval/run_agent_discovery_eval.py --runs 5       # real agents, uses API credits
 ```
 
-## Configuration (`.env`)
+## Configuration (`backend/.env`)
 
 | Variable | Purpose |
 |---|---|
-| `ANTHROPIC_API_KEY` | Claude API key (the only key the agents need) |
-| `CLAUDE_PRIMARY_MODEL` / `AGENT_EFFORT` | Model and effort for every agent and the checker (default `claude-haiku-5-5`, `low`) |
-| `CLAUDE_FALLBACK_MODEL` / `FALLBACK_EFFORT` | Used only if the primary model refuses or fails (default `claude-sonnet-5-5`, `low`) |
-| `STORE` | `local` (JSON files, demo) or `firestore` |
-| `SEED_SHOP_PATH`, `DEMO_SHOP_ID` | Demo shop used by the local store |
-| `JOBS_OIDC_AUDIENCE`, `JOBS_INVOKER_EMAIL` | Cloud Scheduler authentication on Cloud Run |
+All settings are listed with comments in [`backend/.env.example`](backend/.env.example). The main ones:
+
+| Variable | Purpose |
+|---|---|
+| `ANTHROPIC_API_KEY` | Claude API key, used by Munshi and all advisor agents |
+| `STORE_BACKEND` | `memory` (local, not persistent) or `firestore` (+ `FIREBASE_CREDENTIALS_*`, `FIRESTORE_PROJECT_ID`) |
+| `ENVIRONMENT`, `DEMO_MODE`, `SHOP_SIGNUP_KEY` | `prod` locks things down; `DEMO_MODE=true` serves `/demo` and `/ui`; signup key protects `POST /v1/shops` |
+| `MUNSHI_MODEL` / `MUNSHI_FALLBACK_MODEL` / `MUNSHI_EFFORT` | Munshi (voice) model |
+| `CLAUDE_PRIMARY_MODEL` / `AGENT_EFFORT` | Advisor agents and the checker (default `claude-haiku-5-5`, `low`) |
+| `CLAUDE_FALLBACK_MODEL` / `FALLBACK_EFFORT` | Used only if the primary refuses or fails (default `claude-sonnet-5-5`, `low`) |
+| `STT_PROVIDERS`, `TTS_PROVIDERS` + provider keys | Speech-to-text and text-to-speech chains (ElevenLabs, Groq, Gemini, Uplift) |
+| `JOBS_OIDC_AUDIENCE`, `JOBS_INVOKER_EMAIL` | Cloud Scheduler authentication for `/v1/jobs/*` (required when `ENVIRONMENT=prod`) |
 
 ## External APIs and libraries (disclosure)
 
 | Name | Used for |
 |---|---|
 | **Anthropic Claude API** (`anthropic`; models `claude-haiku-5-5`, fallback `claude-sonnet-5-5`) | All agents: Munshi, Mashwara, Khareedari, Wasooli, Jaanch review |
-| **ElevenLabs** (Scribe speech-to-text, Urdu text-to-speech) | Voice input and spoken read-back / briefing (Esha) |
+| **ElevenLabs** (Scribe speech-to-text, text-to-speech) | Voice input, spoken read-back and the morning briefing (Esha) |
+| **Groq** (Whisper large-v3) and **Google Gemini API** (Flash, audio input) | Fallback speech-to-text providers, free tiers (Esha) |
+| **Uplift AI** | Urdu text-to-speech with Pakistani voices, free tier (Esha) |
 | **Google Cloud**: Cloud Run, Firestore, Cloud Scheduler, Cloud Storage, Secret Manager | Hosting, database, scheduled agent runs, audio files, API keys |
 | **WhatsApp `wa.me` deep links** | Owner-sent reminders and distributor orders (no API, no cost) |
-| FastAPI, Uvicorn, Pydantic | Backend API |
+| FastAPI, Uvicorn, Pydantic, pydantic-settings, python-multipart | Backend API, config, audio uploads |
+| RapidFuzz | Fuzzy matching of spoken item and customer names (Munshi) |
 | pandas, NumPy, SciPy | Analytics tools (forecasting, statistics) |
 | google-cloud-firestore, google-auth | Firestore access, Scheduler token check |
 | python-dotenv, httpx, pytest | Config, HTTP, tests |

@@ -25,7 +25,7 @@ sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "seed")]
 
 from dotenv import load_dotenv  # noqa: E402
 
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / "backend" / ".env")
 
 from generate_shop import generate  # noqa: E402
 from tools.analytics import PKT, ShopData, call_tool  # noqa: E402

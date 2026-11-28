@@ -1,9 +1,21 @@
 """DukanSaathi backend (FastAPI). Routes owned by Esha: health, shops, munshi, sync, tts, audio.
+Advisor agent routes (Uswa): app/uswa_routes.py, mounted below. Owner console (DEMO_MODE): /ui.
 
 Run locally:  uvicorn app.main:app --reload   (from backend/)
 """
 
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# The advisor agents and the Anthropic SDK read os.environ (some at import time), so backend/.env is
+# loaded before they are imported. Real environment variables (Render, Cloud Run) win. Never under
+# pytest: tests build their own Settings and must not pick up real API keys.
+if "pytest" not in sys.modules:
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
 import asyncio
 import base64
@@ -12,7 +24,6 @@ import logging
 import platform
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -22,6 +33,7 @@ from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -185,6 +197,9 @@ def create_app(settings: Settings | None = None, store: Store | None = None, mun
 
     # ---------------------------------------------------------------- demo console (DEMO_MODE=true only)
     if settings.demo_mode:
+        # Owner console for the advisor agents (Uswa): cards, briefing, dashboard, agent runs.
+        # A static page; every API call it makes needs the shop's X-Shop-Token.
+        app.mount("/ui", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="ui")
 
         @app.get("/demo", include_in_schema=False)
         async def demo_page():
