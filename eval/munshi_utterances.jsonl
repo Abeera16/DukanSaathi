@@ -1,0 +1,44 @@
+{"id": 1, "input": "Aslam ne saadhe chhe sau ka saman liya, Jumme ko dega", "lang": "roman_ur", "needs_followup": true, "answer": "Driver", "expected": {"intent": ["udhaar"], "customer_id": "c_aslam_driver", "amount": 650, "promise_date": "2026-12-04"}}
+{"id": 2, "input": "Aslam driver ne 650 ka udhaar liya", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["udhaar"], "customer_id": "c_aslam_driver", "amount": 650}}
+{"id": 3, "input": "Kamran ko 500 ka credit diya, parson dega", "lang": "mix", "needs_followup": false, "expected": {"intent": ["udhaar"], "customer_id": "c_kamran", "amount": 500, "promise_date": "2026-11-30"}}
+{"id": 4, "input": "Is week Kamran ko 500 ka credit diya", "lang": "mix", "needs_followup": false, "expected": {"intent": ["udhaar"], "customer_id": "c_kamran", "amount": 500}}
+{"id": 5, "input": "Bashir chacha ne dhai hazaar ka udhaar liya, 1 tareekh ko dega", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["udhaar"], "customer_id": "c_bashir", "amount": 2500, "promise_date": "2026-12-01"}}
+{"id": 6, "input": "Nasreen baji ne do doodh udhaar liye", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["udhaar"], "customer_id": "c_nasreen", "amount": 560, "items": [{"item_id": "i_doodh", "qty": 2}]}}
+{"id": 7, "input": "Nasreen baji ne ek darjan anday aur ek bread udhaar li, agle hafte degi", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["udhaar"], "customer_id": "c_nasreen", "amount": 510, "promise_date": "2026-12-05"}}
+{"id": 8, "input": "Aslam ne 300 diye", "lang": "roman_ur", "needs_followup": true, "answer": "Doodh wala", "expected": {"intent": ["payment_in"], "customer_id": "c_aslam_doodh", "amount": 300}}
+{"id": 9, "input": "Aslam driver ne teen sau rupay wapas kiye", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["payment_in"], "customer_id": "c_aslam_driver", "amount": 300}}
+{"id": 10, "input": "Kamran ne pura hisaab de diya", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["payment_in"], "customer_id": "c_kamran", "amount": 560}}
+{"id": 11, "input": "Bashir ne sawa do sau diye", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["payment_in"], "customer_id": "c_bashir", "amount": 225}}
+{"id": 12, "input": "Dalda nahi tha", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["lost_demand"]}}
+{"id": 13, "input": "do log Pampers maang rahe thay", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["lost_demand"], "lost_count": 2}}
+{"id": 14, "input": "Coke khatam thi, teen customer wapas gaye", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["lost_demand"], "lost_item_id": "i_coke", "lost_count": 3}}
+{"id": 15, "input": "Teen kilo cheeni bechi", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 480, "items": [{"item_id": "i_cheeni", "qty": 3}]}}
+{"id": 16, "input": "Do Surf bade wale beche", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 1200, "items": [{"item_id": "i_surf_l", "qty": 2}]}}
+{"id": 17, "input": "Ek chhota Lipton aur ek bread, cash", "lang": "mix", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 300}}
+{"id": 18, "input": "Aadha darjan anday becha", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 180, "items": [{"item_id": "i_anday", "qty": 0.5}]}}
+{"id": 19, "input": "Pandra sau ka saman becha cash mein", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 1500}}
+{"id": 20, "input": "Sold 2 litre milk", "lang": "en", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 560, "items": [{"item_id": "i_doodh", "qty": 2}]}}
+{"id": 21, "input": "Lipton bara do packet becha", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 900, "items": [{"item_id": "i_lipton_l", "qty": 2}]}}
+{"id": 22, "input": "Teen Tapal aur do doodh, total 1800 liye", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 1800}}
+{"id": 23, "input": "Imran Nestle wala 24 doodh de gaya", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["stock_in"], "supplier_id": "s_imran", "items": [{"item_id": "i_doodh", "qty": 24}]}}
+{"id": 24, "input": "Ahmed se 50 kilo cheeni aayi, 7400 ka bill", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["stock_in"], "supplier_id": "s_ahmed", "amount": 7400, "items": [{"item_id": "i_cheeni", "qty": 50}]}}
+{"id": 25, "input": "Unilever wale se 10 chhote Surf aaye 290 ke hisaab se", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["stock_in"], "supplier_id": "s_ahmed", "amount": 2900, "items": [{"item_id": "i_surf_s", "qty": 10}]}}
+{"id": 26, "input": "Maal aaya: 20 Coke", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["stock_in"], "items": [{"item_id": "i_coke", "qty": 20}]}}
+{"id": 27, "input": "Rafiq naya customer hai, 0345 1234567, us ne 400 ka udhaar liya", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["udhaar"], "new_customer": true, "amount": 400}}
+{"id": 28, "input": "Saleem ko 700 ka udhaar diya, number 0300 7654321", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["udhaar"], "new_customer": true, "amount": 700}}
+{"id": 29, "input": "Kamran ne udhaar liya", "lang": "roman_ur", "needs_followup": true, "answer": "Chaar sau ka", "expected": {"intent": ["udhaar"], "customer_id": "c_kamran", "amount": 400}}
+{"id": 30, "input": "Kisi ne 500 ka udhaar liya", "lang": "roman_ur", "needs_followup": true, "answer": "Bashir chacha ne", "expected": {"intent": ["udhaar"], "customer_id": "c_bashir", "amount": 500}}
+{"id": 31, "input": "Aslam ko udhaar diya 200 ka", "lang": "roman_ur", "needs_followup": true, "answer": "driver wale ko", "expected": {"intent": ["udhaar"], "customer_id": "c_aslam_driver", "amount": 200}}
+{"id": 32, "input": "Kamran 600 ka saman le gaya, tankhwah pe dega", "lang": "roman_ur", "needs_followup": true, "answer": "1 tareekh ko", "expected": {"intent": ["udhaar"], "customer_id": "c_kamran", "amount": 600, "promise_date": "2026-12-01"}}
+{"id": 33, "input": "کامران نے پانچ سو کا ادھار لیا", "lang": "ur", "needs_followup": false, "expected": {"intent": ["udhaar"], "customer_id": "c_kamran", "amount": 500}}
+{"id": 34, "input": "اسلم ڈرائیور نے تین سو دیے", "lang": "ur", "needs_followup": false, "expected": {"intent": ["payment_in"], "customer_id": "c_aslam_driver", "amount": 300}}
+{"id": 35, "input": "ڈالڈا نہیں تھا", "lang": "ur", "needs_followup": false, "expected": {"intent": ["lost_demand"]}}
+{"id": 36, "input": "Bashir ko paune teen hazaar ka saman diya, Itwaar ko dega", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["udhaar"], "customer_id": "c_bashir", "amount": 2750, "promise_date": "2026-11-29"}}
+{"id": 37, "input": "Nasreen baji ne dedh hazaar wapas kiye", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["payment_in"], "customer_id": "c_nasreen", "amount": 1500}}
+{"id": 38, "input": "Kamran ne 200 diye aur 300 ka naya saman udhaar liya", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["payment_in", "udhaar"], "customer_id": "c_kamran"}}
+{"id": 39, "input": "Ek kilo cheeni becha aur Dalda nahi tha", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["lost_demand", "sale"]}}
+{"id": 40, "input": "Kamran ko 500 udhaar, Peer ko dega", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["udhaar"], "customer_id": "c_kamran", "amount": 500, "promise_date": "2026-11-30"}}
+{"id": 41, "input": "Customer ne 3 Coke li, 660 diye cash", "lang": "mix", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 660, "items": [{"item_id": "i_coke", "qty": 3}]}}
+{"id": 42, "input": "Bread ke do packet cash", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["sale"], "amount": 300}}
+{"id": 43, "input": "Imran se 12 Olpers aaye, 260 wale", "lang": "roman_ur", "needs_followup": false, "expected": {"intent": ["stock_in"], "supplier_id": "s_imran", "amount": 3120, "items": [{"item_id": "i_doodh", "qty": 12}]}}
+{"id": 44, "input": "Kamran ne 5000 ka udhaar liya, do saal baad dega", "lang": "roman_ur", "needs_followup": true, "answer": "Nahi, 15 December ko", "expected": {"intent": ["udhaar"], "customer_id": "c_kamran", "amount": 5000, "promise_date": "2026-12-15"}}

@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DukanSaathi · Munshi console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#1d2a24; --muted:#6b756f; --green:#1f7a4d; --green-soft:#e3f1e9;
+          --amber:#b7791f; --amber-soft:#fbf1dd; --red:#b83b3b; --blue:#2f5fb3; --line:#e6e1d6; --radius:14px; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 20px; background:var(--green); color:#fff; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header .sub { opacity:.85; font-size:13px; }
+  main { display:grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap:16px; padding:16px; max-width:1200px; margin:0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  label.small { font-size:12px; color:var(--muted); }
+  input[type=text], input[type=password] { flex:1; min-width:120px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:15px; }
+  button { border:0; border-radius:10px; padding:10px 14px; font-weight:600; cursor:pointer; background:#eceae3; color:var(--ink); font-size:14px; }
+  button.primary { background:var(--green); color:#fff; }
+  button.danger { background:#f6e3e3; color:var(--red); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .switch { display:inline-flex; align-items:center; gap:8px; cursor:pointer; user-select:none; font-size:14px; font-weight:600; }
+  .switch input { width:40px; height:22px; accent-color:var(--green); }
+
+  #orb { width:170px; height:170px; border-radius:50%; margin:8px auto 4px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         gap:6px; color:#fff; text-align:center; font-size:13px; font-weight:600; padding:16px; transition:background .2s, box-shadow .2s; user-select:none; touch-action:none; }
+  #orb svg { width:40px; height:40px; }
+  #orb.off      { background:#9aa39e; }
+  #orb.idle     { background:var(--green); box-shadow:0 0 0 10px rgba(31,122,77,.10); }
+  #orb.awake    { background:var(--blue); box-shadow:0 0 0 14px rgba(47,95,179,.18); }
+  #orb.hearing  { background:var(--red); box-shadow:0 0 0 16px rgba(184,59,59,.20); animation:pulse 1s infinite; }
+  #orb.thinking { background:var(--amber); box-shadow:0 0 0 10px rgba(183,121,31,.18); }
+  #orb.speaking { background:#16613d; box-shadow:0 0 0 12px rgba(22,97,61,.22); animation:pulse 1.4s infinite; }
+  #orb.push     { background:var(--green); cursor:pointer; box-shadow:0 8px 24px rgba(31,122,77,.35); }
+  @keyframes pulse { 50% { transform:scale(1.04); } }
+  #orbHint { text-align:center; color:var(--muted); font-size:13px; min-height:18px; }
+
+  #log { display:flex; flex-direction:column; gap:10px; margin-top:12px; max-height:56vh; overflow:auto; padding-right:4px; }
+  .bubble { border-radius:12px; padding:10px 12px; border:1px solid var(--line); }
+  .owner { background:#fffdf6; align-self:flex-end; max-width:90%; }
+  .munshi { background:var(--green-soft); border-color:#cfe5d8; max-width:95%; }
+  .answer { background:var(--amber-soft); border-color:#efdcb4; }
+  .ignored { align-self:flex-end; color:var(--muted); font-size:12px; background:transparent; border:1px dashed var(--line); padding:4px 8px; max-width:90%; }
+  .meta { font-size:12px; color:var(--muted); margin-top:4px; }
+  .ur { font-family:"Noto Nastaliq Urdu", serif; direction:rtl; font-size:18px; line-height:2.1; }
+  .prop { background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-top:8px; }
+  .prop b { color:var(--green); }
+  .low { border-color:var(--amber); }
+  .opts, .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:99px; background:#eceae3; color:var(--muted); }
+  .err { color:var(--red); }
+  h2 { font-size:15px; margin:4px 0 10px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:13px; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:#faf9f5; padding:8px; border-radius:8px; max-height:260px; overflow:auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DukanSaathi · Munshi console</h1>
+  <span class="sub">Hands-free: say the wake word, then speak. Speak over Munshi to interrupt it.</span>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <div class="row">
+        <input id="token" type="password" placeholder="X-Shop-Token" autocomplete="off">
+        <button id="newShop">New demo shop</button>
+        <button id="newConv" title="Forget the current conversation">New conversation</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="small" for="wake">Wake word</label>
+        <input id="wake" type="text" placeholder="dost" style="max-width:200px">
+        <button id="saveWake">Save</button>
+        <label class="switch" style="margin-left:auto"><input id="handsFree" type="checkbox" checked> Hands-free</label>
+      </div>
+      <div class="meta" id="status">Not connected.</div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <div id="orb" class="off" aria-live="polite">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+        <span id="orbLabel">Starting…</span>
+      </div>
+      <div id="orbHint"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="text" type="text" placeholder="…or type: dost aaj kya kya stock mein khatam hai?">
+        <button id="send" class="primary">Send</button>
+      </div>
+      <div id="log"></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Khata (udhaar)</h2>
+      <table><thead><tr><th>Customer</th><th class="num">Balance</th><th>Oldest due</th></tr></thead><tbody id="khata"></tbody></table>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Stock</h2>
+      <table><thead><tr><th>Item</th><th class="num">Stock</th><th class="num">Price</th></tr></thead><tbody id="stock"></tbody></table>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Server</h2>
+      <div id="health" class="meta">…</div>
+    </div>
+  </aside>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.31/dist/bundle.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const AWAKE_MS = 10000;          // after Munshi finishes speaking, the next sentence needs no wake word
+const MAX_QUEUED_TURNS = 3;      // utterances waiting while one is being processed
+
+const S = {
+  sessionId: null, pending: null, wakeWord: "dost",
+  vad: null, handsFree: true, hearing: false,
+  awakeUntil: 0, awakeTimer: null,
+  turns: [], busy: false,                 // one turn in flight at a time, the rest wait in order
+  current: null, playQueue: [], bargePaused: null,   // one voice at a time
+};
+
+$("token").value = localStorage.getItem("ds_token") || "";
+$("token").addEventListener("change", () => { localStorage.setItem("ds_token", $("token").value.trim()); refresh(); });
+
+const headers = (json = true) => { const h = { "X-Shop-Token": $("token").value.trim() }; if (json) h["Content-Type"] = "application/json"; return h; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const status = (msg, isErr = false) => { $("status").innerHTML = isErr ? `<span class="err">${esc(msg)}</span>` : esc(msg); };
+function bubble(cls, html) {
+  const d = document.createElement("div"); d.className = "bubble " + cls; d.innerHTML = html;
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight; return d;
+}
+function nowIso() {
+  const d = new Date(), off = -d.getTimezoneOffset(), sign = off >= 0 ? "+" : "-", p = (n) => String(Math.abs(n)).padStart(2, "0");
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19) + sign + p(Math.floor(Math.abs(off) / 60)) + ":" + p(Math.abs(off) % 60);
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body?.error ? `${body.error.code}: ${body.error.message_en}` : `HTTP ${r.status}`);
+  return body;
+}
+
+// ================================================================ orb / state
+const isAwake = () => Date.now() < S.awakeUntil;
+function orb() {
+  const o = $("orb"), label = $("orbLabel"), hint = $("orbHint");
+  const w = esc(S.wakeWord);
+  if (!S.handsFree) { o.className = "push"; label.textContent = S.hearing ? "Listening… release" : "Hold to talk"; hint.textContent = "Hands-free is off: hold the circle (or space) while you speak."; if (S.hearing) o.className = "hearing"; return; }
+  if (!S.vad) { o.className = "off"; label.textContent = "Mic off"; return; }
+  if (S.hearing) { o.className = "hearing"; label.textContent = "Sun raha hoon…"; hint.textContent = isPlaying() ? "Interrupting Munshi" : ""; return; }
+  if (isPlaying()) { o.className = "speaking"; label.textContent = "Munshi bol raha hai"; hint.textContent = "Speak to interrupt."; return; }
+  if (S.busy) { o.className = "thinking"; label.textContent = "Soch raha hoon…"; hint.textContent = S.turns.length ? `${S.turns.length} more waiting` : ""; return; }
+  if (isAwake()) { o.className = "awake"; label.textContent = "Boliye…"; hint.textContent = `No need for "${S.wakeWord}" for ${Math.ceil((S.awakeUntil - Date.now()) / 1000)}s`; return; }
+  o.className = "idle"; label.innerHTML = `Say “${w}”`; hint.textContent = `e.g. "${S.wakeWord}, aaj kya kya stock mein khatam hai?"`;
+}
+function wakeUp(ms = AWAKE_MS) {
+  S.awakeUntil = Date.now() + ms;
+  clearInterval(S.awakeTimer);
+  S.awakeTimer = setInterval(() => { orb(); if (!isAwake()) clearInterval(S.awakeTimer); }, 500);
+  orb();
+}
+
+// ================================================================ one voice at a time
+function isPlaying() { return !!S.current; }
+function playReply(res, script, roman) {
+  const item = { url: res.audio_url, text: script || roman };
+  if (!item.url && !item.text) return;
+  if (S.current) { S.playQueue.push(item); return; }   // never talk over itself
+  startPlayback(item);
+}
+function startPlayback(item) {
+  S.current = { item };
+  const done = () => { if (S.current?.item !== item) return; S.current = null; next(); };
+  if (item.url) {
+    const a = new Audio(item.url); S.current.audio = a;
+    a.onended = done; a.onerror = () => { item.url = null; S.current = null; startPlayback(item); };
+    a.play().catch(done);
+  } else if (window.speechSynthesis) {
+    const u = new SpeechSynthesisUtterance(item.text);
+    const v = speechSynthesis.getVoices().find(v => v.lang.startsWith("ur")) || speechSynthesis.getVoices().find(v => v.lang.startsWith("hi"));
+    if (v) u.voice = v; u.lang = v ? v.lang : "ur-PK"; u.onend = done; u.onerror = done;
+    S.current.utter = u; speechSynthesis.speak(u);
+  } else { done(); }
+  orb();
+}
+function next() {
+  const item = S.playQueue.shift();
+  if (item) startPlayback(item); else { wakeUp(); }   // finished speaking: listen without the wake word for a while
+}
+function pauseForBargeIn() {
+  if (!S.current || S.bargePaused) return;
+  S.bargePaused = S.current;
+  if (S.current.audio) S.current.audio.pause(); else if (S.current.utter) speechSynthesis.pause();
+}
+function resumeAfterBargeIn() {       // the owner was not talking to Munshi: carry on where it stopped
+  const p = S.bargePaused; S.bargePaused = null;
+  if (!p || S.current !== p) return;
+  if (p.audio) p.audio.play().catch(() => {}); else if (p.utter) speechSynthesis.resume();
+  orb();
+}
+function stopAllSpeech() {            // the owner interrupted with a real request: drop what was being said
+  S.bargePaused = null; S.playQueue = [];
+  if (S.current?.audio) { S.current.audio.pause(); S.current.audio.src = ""; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  S.current = null; orb();
+}
+
+// ================================================================ hands-free listening (Silero VAD in the browser)
+async function startVad() {
+  if (S.vad || !S.handsFree) return;
+  if (typeof vad === "undefined") { status("VAD library failed to load (offline?). Turn hands-free off to use hold-to-talk.", true); return; }
+  try {
+    S.vad = await vad.MicVAD.new({
+      model: "v5",
+      baseAssetPath: "https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.31/dist/",
+      onnxWASMBasePath: "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/",
+      positiveSpeechThreshold: 0.6, negativeSpeechThreshold: 0.45,
+      redemptionMs: 700, minSpeechMs: 300, preSpeechPadMs: 300,
+      onSpeechStart: () => { S.hearing = true; S.segAwake = isAwake(); pauseForBargeIn(); orb(); },
+      onVADMisfire: () => { S.hearing = false; resumeAfterBargeIn(); orb(); },
+      onSpeechEnd: (audio) => {
+        S.hearing = false;
+        const awake = S.segAwake || isAwake();   // awake when the sentence started (e.g. answering Munshi's question)
+        enqueueTurn({ audio: pcmToWav(audio, 16000), mode: "listen", awake, barge: !!S.bargePaused });
+        orb();
+      },
+    });
+    S.vad.start(); orb();
+  } catch (e) { S.vad = null; status("Microphone: " + e.message + " (use Chrome on localhost or https)", true); orb(); }
+}
+function stopVad() { if (S.vad) { if (S.vad.destroy) S.vad.destroy(); else S.vad.pause(); S.vad = null; } orb(); }
+$("handsFree").onchange = () => { S.handsFree = $("handsFree").checked; if (S.handsFree) startVad(); else stopVad(); orb(); };
+
+function pcmToWav(pcm, rate) {
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const s = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+// ---------------- hold-to-talk (only when hands-free is off)
+let rec = null, recChunks = [], recStream = null;
+async function holdStart() {
+  if (S.handsFree || S.hearing) return;
+  try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { status("Microphone blocked: " + e.message, true); return; }
+  recChunks = []; rec = new MediaRecorder(recStream);
+  rec.ondataavailable = (e) => e.data.size && recChunks.push(e.data);
+  rec.onstop = async () => {
+    recStream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(recChunks, { type: rec.mimeType });
+    if (blob.size < 2000) return;
+    const ctx = new AudioContext(); const dec = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
+    const off = new OfflineAudioContext(1, Math.ceil(dec.duration * 16000), 16000);
+    const src = off.createBufferSource(); src.buffer = dec; src.connect(off.destination); src.start();
+    enqueueTurn({ audio: pcmToWav((await off.startRendering()).getChannelData(0), 16000), mode: "push" });
+  };
+  rec.start(); S.hearing = true; pauseForBargeIn(); orb();
+}
+function holdStop() { if (!S.hearing || S.handsFree) return; S.hearing = false; rec?.stop(); orb(); }
+$("orb").addEventListener("pointerdown", (e) => { if (!S.handsFree) { e.preventDefault(); $("orb").setPointerCapture(e.pointerId); holdStart(); } });
+$("orb").addEventListener("pointerup", holdStop);
+$("orb").addEventListener("pointercancel", holdStop);
+document.addEventListener("keydown", (e) => { if (e.code === "Space" && document.activeElement.tagName !== "INPUT" && !e.repeat) { e.preventDefault(); holdStart(); } });
+document.addEventListener("keyup", (e) => { if (e.code === "Space" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); holdStop(); } });
+
+// ================================================================ turns: strictly one at a time, in order
+$("send").onclick = () => { const t = $("text").value.trim(); if (t) { $("text").value = ""; enqueueTurn({ text: t, mode: "push" }); } };
+$("text").addEventListener("keydown", (e) => { if (e.key === "Enter") $("send").click(); });
+
+function enqueueTurn(turn) {
+  if (!$("token").value.trim()) { status("Create a demo shop first.", true); return; }
+  if (S.turns.length >= MAX_QUEUED_TURNS) S.turns.shift();      // keep the newest few, never pile up
+  S.turns.push(turn); pump();
+}
+async function pump() {
+  if (S.busy) return;
+  const turn = S.turns.shift(); if (!turn) { orb(); return; }
+  S.busy = true; orb();
+  try { await runTurn(turn); } finally { S.busy = false; orb(); pump(); }
+}
+
+async function runTurn({ text, audio, mode, awake, barge }) {
+  const fd = new FormData();
+  if (text) fd.append("text", text);
+  if (audio) fd.append("audio", audio, "turn.wav");
+  if (S.sessionId) fd.append("session_id", S.sessionId);
+  fd.append("mode", mode || "push");
+  fd.append("awake", awake ? "true" : "false");
+  fd.append("client_time", nowIso());
+  const t0 = performance.now();
+  let mine = text ? bubble("owner", esc(text)) : null;
+  let res;
+  try { res = await api("/v1/munshi/turn", { method: "POST", headers: headers(false), body: fd }); }
+  catch (e) { if (barge) resumeAfterBargeIn(); bubble("munshi", `<span class="err">${esc(e.message)}</span>`); return; }
+  const rtt = Math.round(performance.now() - t0);
+
+  if (res.type === "ignored") {                      // no wake word: not for Munshi
+    if (mine) mine.remove();
+    bubble("ignored", `not for Munshi (no “${esc(res.wake_word)}”): ${esc(res.transcript)}`);
+    if (barge) resumeAfterBargeIn();
+    return;
+  }
+  if (barge || S.bargePaused) stopAllSpeech();       // a real request interrupted Munshi
+  if (!mine) mine = bubble("owner", "");
+  const heard = res.stt?.transcripts?.length ? res.stt.transcripts : (audio ? [{ provider: res.stt?.provider, text: res.transcript }] : []);
+  if (audio) mine.innerHTML = heard.map(h => `<div class="ur">${esc(h.text)}</div><div class="meta">${esc(h.provider)}${h.confidence ? ` · conf ${h.confidence.toFixed(2)}` : ""}${h.latency_ms ? ` · ${h.latency_ms} ms` : ""}</div>`).join("");
+  render(res, rtt);
+}
+
+function render(res, rtt) {
+  S.wakeWord = res.wake_word || S.wakeWord;
+  const meta = `<div class="meta">${res.type} · server ${res.latency_ms} ms · round trip ${rtt} ms ${res.agent_run_id ? `· <a href="#" data-run="${esc(res.agent_run_id)}">trace</a>` : ""}</div>`;
+  if (res.type === "wake") {
+    bubble("munshi", `<b>${esc(res.reply_ur)}</b>${meta}`); playReply(res, res.reply_ur_script, res.reply_ur); wakeUp(); return;
+  }
+  if (res.type === "confirm" || res.type === "cancel") {
+    const card = S.pending?.card;
+    if (res.type === "confirm") commit(card, res.proposals?.length ? res.proposals : S.pending?.proposals || []);
+    else if (card) card.querySelector(".acts").innerHTML = '<span class="meta">✗ Cancel: nothing saved.</span>';
+    S.pending = null; S.sessionId = null;
+    bubble("munshi", `<b>${esc(res.reply_ur)}</b>${meta}`); playReply(res, res.reply_ur_script, res.reply_ur); return;
+  }
+  S.sessionId = res.session_id;
+  if (res.type === "question") {
+    const b = bubble("munshi", `<div><b>${esc(res.question_ur)}</b></div><div class="ur">${esc(res.question_ur_script)}</div>
+      <div class="opts">${(res.options || []).map(o => `<button data-ans="${esc(o.label)}">${esc(o.label)}</button>`).join("")}</div>${meta}`);
+    b.querySelectorAll("[data-ans]").forEach(btn => btn.onclick = () => enqueueTurn({ text: btn.dataset.ans, mode: "push" }));
+    playReply(res, res.question_ur_script, res.question_ur);
+  } else if (res.type === "answer") {
+    bubble("munshi answer", `<div><b>${esc(res.answer_ur)}</b></div><div class="ur">${esc(res.answer_ur_script)}</div>${meta}`);
+    playReply(res, res.answer_ur_script, res.answer_ur);
+  } else if (res.type === "proposal" || res.type === "manual") {
+    const props = (res.proposals || []).map(p => `<div class="prop ${p.confidence < 0.7 ? "low" : ""}"><b>${esc(p.display.title_ur)}</b> · ${p.display.lines_ur.map(esc).join(" · ")}
+      <span class="pill">conf ${p.confidence}</span></div>`).join("");
+    const b = bubble("munshi", `${res.type === "manual" ? `<div class="err">${esc(res.message_ur)}</div>` : ""}
+      <div><b>${esc(res.readback_ur || "")}</b></div>${res.readback_ur_script ? `<div class="ur">${esc(res.readback_ur_script)}</div>` : ""}
+      ${props}<div class="acts">${res.proposals?.length ? '<button class="primary" data-act="haan">Haan ✓</button><button class="danger" data-act="nahi">Nahi</button><span class="meta">…or just say “haan” / “nahi”</span>' : ""}</div>${meta}`);
+    S.pending = { card: b, proposals: res.proposals || [] };
+    b.querySelector('[data-act="haan"]')?.addEventListener("click", () => { commit(b, S.pending?.proposals || []); S.pending = null; S.sessionId = null; });
+    b.querySelector('[data-act="nahi"]')?.addEventListener("click", () => { b.querySelector(".acts").innerHTML = '<span class="meta">Theek hai: correction bolein (e.g. "Nahi, 700 tha").</span>'; });
+    playReply(res, res.readback_ur_script, res.readback_ur);
+  }
+  document.querySelectorAll("[data-run]").forEach(a => a.onclick = (e) => { e.preventDefault(); showTrace(a.dataset.run, a); });
+}
+
+async function commit(card, proposals) {
+  const body = { customers: [], records: [] };
+  for (const p of proposals) { if (p.kind === "customer") body.customers.push(p.customer); if (p.kind === "record") body.records.push(p.record); }
+  if (!body.records.length && !body.customers.length) return;
+  try {
+    const r = await api("/v1/sync/push", { method: "POST", headers: headers(), body: JSON.stringify(body) });
+    if (card) card.querySelector(".acts").innerHTML = r.rejected.length
+      ? `<span class="err">Rejected: ${r.rejected.map(x => esc(x.reason)).join("; ")}</span>`
+      : `<span class="meta">✓ Save ho gaya (${r.accepted.length} entries synced)</span>`;
+    refresh();
+  } catch (e) { if (card) card.querySelector(".acts").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
+async function showTrace(id, anchor) {
+  try {
+    const run = await api(`/v1/agent_runs/${encodeURIComponent(id)}`, { headers: headers(false) });
+    const steps = run.steps.map((s, i) => `#${i + 1} ${s.model} (${s.latency_ms} ms)\n` + s.tool_calls.map(t => `  ${t.is_error ? "✗" : "→"} ${t.name}(${JSON.stringify(t.input)})\n     ${(typeof t.output === "string" ? t.output : JSON.stringify(t.output)).slice(0, 300)}`).join("\n")).join("\n");
+    const d = document.createElement("details"); d.open = true;
+    d.innerHTML = `<summary>Trace ${esc(id)} · tokens ${esc(JSON.stringify(run.tokens))}</summary><pre>${esc(steps)}</pre>`;
+    anchor.closest(".bubble").appendChild(d); anchor.remove();
+  } catch (e) { status(e.message, true); }
+}
+
+// ================================================================ shop, settings, panels
+$("newShop").onclick = async () => {
+  try {
+    const r = await api("/v1/demo/shop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    $("token").value = r.token; localStorage.setItem("ds_token", r.token);
+    S.sessionId = null; S.pending = null; $("log").innerHTML = "";
+    status(`Demo shop ready: 5 customers (two named Aslam), 10 items (7 out of stock), 2 suppliers.`);
+    refresh();
+  } catch (e) { status(e.message, true); }
+};
+$("newConv").onclick = () => { S.sessionId = null; S.pending = null; stopAllSpeech(); bubble("munshi", '<span class="meta">New conversation.</span>'); };
+$("saveWake").onclick = async () => {
+  const w = $("wake").value.trim(); if (!w) return;
+  try { const p = await api("/v1/shop", { method: "PATCH", headers: headers(), body: JSON.stringify({ wake_word: w }) });
+        S.wakeWord = p.wake_word; $("wake").value = p.wake_word; status(`Wake word is now “${p.wake_word}”.`); orb(); }
+  catch (e) { status(e.message, true); }
+};
+
+async function refresh() {
+  if (!$("token").value.trim()) { orb(); return; }
+  try {
+    const [s, shop] = await Promise.all([api("/v1/ledger/summary", { headers: headers(false) }), api("/v1/shop", { headers: headers(false) })]);
+    S.wakeWord = shop.wake_word || "dost"; $("wake").value = S.wakeWord;
+    $("khata").innerHTML = s.customers.map(c => `<tr><td>${esc(c.name)}${c.nickname ? ` <span class="pill">${esc(c.nickname)}</span>` : ""}</td>
+      <td class="num">Rs ${c.balance.toLocaleString()}</td><td>${esc(c.oldest_due || "")}</td></tr>`).join("");
+    $("stock").innerHTML = s.items.map(i => `<tr><td>${esc(i.name)} ${esc(i.size_label || "")}</td><td class="num">${i.stock}</td><td class="num">${i.sale_price}</td></tr>`).join("");
+    status(`Connected to ${s.shop_name}.`); orb();
+  } catch (e) {
+    status(e.message.startsWith("unauthorized") ? "This token is not known to the server (the in-memory store resets on every restart). Click New demo shop." : e.message, true);
+  }
+}
+async function health() {
+  try {
+    const h = await api("/v1/health");
+    $("health").innerHTML = `LLM: <b>${esc(h.llm.model)}</b> (fallback ${esc(h.llm.fallback)})${h.llm.configured ? "" : ' <span class="err">no key</span>'}<br>
+      STT: ${h.stt_ensemble?.length ? `${h.stt_ensemble.map(esc).join(" + ")} in parallel, then ` : ""}${h.stt_providers.map(esc).join(" → ") || '<span class="err">none</span>'}<br>
+      TTS voices: ${Object.entries(h.tts_languages).map(([k, v]) => `${esc(k)}: ${v.map(esc).join(" → ")}`).join("; ") || "none (browser voice)"}<br>
+      Store: ${esc(h.store)}`;
+  } catch (e) { $("health").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
+health(); refresh().then(() => startVad()); orb();
+</script>
+</body>
+</html>
