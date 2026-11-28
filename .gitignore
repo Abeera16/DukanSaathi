@@ -53,3 +53,8 @@ android/.cxx/
 .DS_Store
 Thumbs.db
 .claude/
+
+# ---------------------------------------------------------------- Esha
+*firebase-adminsdk*.json
+*service-account*.json
+*.json.key
