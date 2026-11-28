@@ -24,7 +24,6 @@ The owner speaks in Urdu, Roman Urdu or English. A voice agent records sales, st
 **Design rule: agents decide, tools compute.** Every number comes from deterministic, unit-tested analytics tools over the shop's own data (forecasts, stock cover, lost demand, udhaar profiles…). Thresholds and patterns are learned per shop, not hard-coded. Nothing is sent or saved without the owner's "haan". WhatsApp messages open in the owner's own WhatsApp for him to send.
 
 ## Architecture
-
 ```
 Android app (Kotlin + Compose, Room, offline-first)          [Abeera]
         │  HTTPS (X-Shop-Token)                ▲ cards, briefing, audio
