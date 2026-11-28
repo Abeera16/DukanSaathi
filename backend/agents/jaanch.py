@@ -245,4 +245,5 @@ def check(card: ActionCard, evidence: dict[str, dict], use_stage_b: bool = True,
         return b
     return {"verdict": "pass", "reasons": b.get("reasons", []), "fix_hint": None, "stage": "A+B",
             "model": b.get("model"), "tokens": b.get("tokens"),
-            **({"stage_b_skipped": True} if b.get("skipped") else {})}
+            **({"stage_b_skipped": True} if b.get("skipped") else {}),
+            **({"fallback_from": b["fallback_from"]} if b.get("fallback_from") else {})}
