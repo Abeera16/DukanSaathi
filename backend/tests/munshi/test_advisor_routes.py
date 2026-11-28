@@ -116,3 +116,33 @@ def test_scheduler_needs_oidc_in_production(settings, store):
     with TestClient(create_app(settings=settings, store=store)) as c:
         r = c.post("/v1/jobs/nightly", json={})
         assert r.status_code == 401 and r.json()["error"]["code"] == "unauthenticated"
+
+
+def test_shop_cache_reads_only_new_documents(client, store, loaded, monkeypatch):
+    sid, h = loaded["id"], loaded["headers"]
+    returned: list[int] = []
+    real_list = store.list
+
+    async def counting_list(shop_id, coll, since_ms=None):
+        docs = await real_list(shop_id, coll, since_ms)
+        returned.append(len(docs))
+        return docs
+
+    monkeypatch.setattr(store, "list", counting_list)
+    bridge = advisor_store.get_store()
+    first = bridge.load_shop(sid)
+    full_reads = sum(returned)
+    assert full_reads >= len(first.raw["records"]) > 0
+
+    returned.clear()
+    again = bridge.load_shop(sid)
+    assert sum(returned) <= 5  # nothing changed: at most the boundary document of each collection
+    assert len(again.raw["records"]) == len(first.raw["records"])
+
+    sale = {"id": "cache_sale", "type": "sale", "items": [{"item_id": "i_cheeni", "qty": 1, "unit_price": 160}],
+            "payment_mode": "cash", "created_at": ms(0, 19)}
+    assert client.post("/v1/sync/push", headers=h, json={"records": [sale]}).json()["accepted"] == ["cache_sale"]
+    returned.clear()
+    after = bridge.load_shop(sid)
+    assert any(r["id"] == "cache_sale" for r in after.raw["records"])
+    assert sum(returned) <= 8 < full_reads  # the new record, touched items, boundary docs: not the whole shop

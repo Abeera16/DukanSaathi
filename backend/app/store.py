@@ -215,8 +215,17 @@ class DatastoreStore:
 
     MAX_EXTRA_CHARS = 600_000  # Firestore documents are limited to 1 MiB
 
+    SHOP_COLLS = ("items", "customers", "suppliers", "records", "reminder_log")
+
     def __init__(self, datastore: Any, loop: Any, timeout_s: float = 60.0):
         self.ds, self.loop, self.timeout_s = datastore, loop, timeout_s
+        # Per-shop copy of the shop collections. Every write stamps server_updated_at, so after the
+        # first full read only documents changed since the last read are fetched (Firestore's free
+        # plan allows 50k reads/day; a full read of the demo shop is ~3,500). These collections are
+        # never deleted from (mistakes are fixed with reversal records), so merging by id is exact.
+        self._cache: dict[str, dict[str, Any]] = {}
+        self._locks: dict[str, threading.Lock] = {}
+        self._locks_guard = threading.Lock()
 
     def _run(self, coro):
         import asyncio
@@ -232,13 +241,27 @@ class DatastoreStore:
 
     # ---- shop records (read-only here; the phone and Munshi write them)
     def load_shop(self, shop_id: str, as_of: datetime | None = None) -> ShopData:
-        async def gather() -> dict:
-            profile = await self.ds.get_shop(shop_id) or {}
-            colls = {c: await self.ds.list(shop_id, c) for c in ("items", "customers", "suppliers", "records",
-                                                                  "reminder_log")}
-            return {"shop_id": shop_id, "profile": profile.get("profile", profile), **colls}
+        with self._locks_guard:
+            lock = self._locks.setdefault(shop_id, threading.Lock())
+        with lock:
+            cached = self._cache.get(shop_id) or {"docs": {c: {} for c in self.SHOP_COLLS},
+                                                  "since": dict.fromkeys(self.SHOP_COLLS)}
 
-        return ShopData(self._run(gather()), as_of=as_of)
+            async def refresh() -> dict:
+                profile = await self.ds.get_shop(shop_id) or {}
+                for c in self.SHOP_COLLS:
+                    for d in await self.ds.list(shop_id, c, since_ms=cached["since"][c]):  # since=None: all
+                        cached["docs"][c][d["id"]] = d
+                        ts = d.get("server_updated_at")
+                        if ts is not None and (cached["since"][c] is None or ts > cached["since"][c]):
+                            cached["since"][c] = ts
+                return profile
+
+            profile = self._run(refresh())
+            self._cache[shop_id] = cached
+            raw = {"shop_id": shop_id, "profile": profile.get("profile", profile),
+                   **{c: list(cached["docs"][c].values()) for c in self.SHOP_COLLS}}
+        return ShopData(json.loads(json.dumps(raw)), as_of=as_of)  # a private copy for this run
 
     def list_shop_ids(self) -> list[str]:
         return self._run(self.ds.list_shop_ids())
