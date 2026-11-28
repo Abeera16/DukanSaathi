@@ -11,7 +11,6 @@ The owner speaks in Urdu, Roman Urdu or English. A voice agent records sales, st
 **App name:** TBD. Search-replace `<APP>` once decided.
 
 ---
-
 ## The agents
 
 | Agent | Job | When | Owner |
