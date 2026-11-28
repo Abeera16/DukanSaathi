@@ -1,0 +1,55 @@
+# ---------------------------------------------------------------- secrets (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account*.json
+*credentials*.json
+google-services.json
+GoogleService-Info.plist
+keystore.properties
+*.jks
+*.keystore
+
+# ---------------------------------------------------------------- Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ---------------------------------------------------------------- generated / local data
+# demo shop (regenerate with: .venv/bin/python seed/generate_shop.py --end-date 2026-11-27)
+seed/out/
+# local store: cards, briefings, agent runs from local runs
+backend/.localdata/
+# eval reports (copy the numbers you want into the README/slides)
+eval/results/
+*.log
+
+# ---------------------------------------------------------------- Android (Abeera)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.externalNativeBuild/
+android/.cxx/
+*.apk
+*.aab
+*.iml
+
+# ---------------------------------------------------------------- editors, OS, tools
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+.claude/

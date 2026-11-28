@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dukaan agents — demo console</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --panel: #fffdf8; --ink: #1f2a24; --muted: #66716a; --line: #e4ddcf;
+    --green: #1f7a4d; --green-bg: #e3f2e9; --amber: #a66300; --amber-bg: #fbefd9;
+    --red: #b3261e; --red-bg: #fbe4e2; --blue: #2457a6; --blue-bg: #e4ecf8; --accent: #1f7a4d;
+    --radius: 12px; --shadow: 0 1px 2px rgba(31,42,36,.06), 0 4px 14px rgba(31,42,36,.05);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background: var(--ink); color: #f6f3ec; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  header .sub { color: #b9c4bd; font-size: 13px; }
+  .controls { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .controls label { font-size: 13px; color: #d6ddd8; display: flex; gap: 6px; align-items: center; }
+  input[type=datetime-local] { border-radius: 8px; border: 1px solid #44524a; background: #2b3832; color: #f6f3ec; padding: 6px 8px; font: inherit; font-size: 13px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 7px 12px; }
+  button:hover { filter: brightness(.97); }
+  button:disabled { opacity: .5; cursor: wait; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.ghost { background: transparent; color: #f6f3ec; border-color: #56655d; }
+  button.haan { background: var(--green); color: #fff; border-color: var(--green); font-weight: 600; }
+  button.nahi { color: var(--red); }
+  button.small { padding: 4px 9px; font-size: 13px; }
+  nav { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 5; }
+  nav button { border: none; background: none; border-bottom: 3px solid transparent; border-radius: 0; padding: 10px 14px; color: var(--muted); font-weight: 600; }
+  nav button.on { color: var(--ink); border-bottom-color: var(--accent); }
+  main { max-width: 1120px; margin: 0 auto; padding: 18px 20px 60px; }
+  .status { padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 14px; display: none; }
+  .status.show { display: block; }
+  .status.info { background: var(--blue-bg); color: var(--blue); }
+  .status.err { background: var(--red-bg); color: var(--red); }
+  .status.ok { background: var(--green-bg); color: var(--green); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
+  .panel h2 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .panel h2 .grow { flex: 1; }
+  .muted { color: var(--muted); }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+  .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .value { font-size: 24px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .delta { font-size: 13px; }
+  .up { color: var(--green); } .down { color: var(--red); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+  .card.today { border-left-color: var(--red); } .card.this_week { border-left-color: var(--amber); } .card.later { border-left-color: var(--green); }
+  .card .top { display: flex; gap: 10px; align-items: flex-start; }
+  .card .icon { font-size: 22px; line-height: 1; margin-top: 2px; }
+  .card .title { font-weight: 700; font-size: 16px; }
+  .card .body { margin: 4px 0 8px; }
+  .card .impact { margin-left: auto; text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .card .impact small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #eee8db; color: var(--muted); }
+  .chip.g { background: var(--green-bg); color: var(--green); } .chip.a { background: var(--amber-bg); color: var(--amber); }
+  .chip.r { background: var(--red-bg); color: var(--red); } .chip.b { background: var(--blue-bg); color: var(--blue); }
+  .msg { background: #f0f7f2; border: 1px solid #cfe5d7; border-radius: 10px; padding: 8px 10px; margin: 6px 0 10px; font-size: 14px; white-space: pre-wrap; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .briefing { background: linear-gradient(135deg, #1f7a4d, #2c5e47); color: #fff; border: none; }
+  .briefing h2 { color: #fff; }
+  .briefing .script { font-size: 16px; line-height: 1.6; }
+  .briefing button { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.3); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; padding-top: 6px; }
+  .bars .bar { flex: 1; background: #cfe1d6; border-radius: 4px 4px 0 0; position: relative; min-height: 2px; }
+  .bars .bar.peak { background: var(--green); }
+  .bars .lbl { display: flex; gap: 4px; font-size: 11px; color: var(--muted); }
+  .bars .lbl span { flex: 1; text-align: center; }
+  .empty { color: var(--muted); padding: 18px; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(20,26,22,.45); display: none; align-items: flex-start; justify-content: center; padding: 40px 16px; z-index: 20; overflow-y: auto; }
+  .modal-bg.show { display: flex; }
+  .modal { background: var(--panel); border-radius: 14px; max-width: 820px; width: 100%; padding: 18px 20px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .modal h3 { margin: 0 0 4px; }
+  pre { background: #f3efe5; border-radius: 8px; padding: 10px; overflow: auto; font-size: 12px; max-height: 320px; }
+  details summary { cursor: pointer; color: var(--blue); font-size: 13px; margin: 6px 0; }
+  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 8px; font-weight: 700; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="shopName">Dukaan agents</h1>
+    <div class="sub" id="shopSub">Demo console for the advisor agents (Uswa)</div>
+  </div>
+  <div class="controls">
+    <label>Demo date <input type="datetime-local" id="asOf"></label>
+    <label><input type="checkbox" id="stageB" checked> Second-model check (Stage B)</label>
+    <button class="primary" id="runNight">▶ Run night agents</button>
+    <button class="ghost" id="runMorning">☀ Run morning (Wasooli)</button>
+  </div>
+</header>
+<nav>
+  <button data-tab="kaam" class="on">Aaj ke kaam</button>
+  <button data-tab="udhaar">Udhaar</button>
+  <button data-tab="haal">Dukaan ka haal</button>
+  <button data-tab="runs">Agent runs</button>
+</nav>
+<main>
+  <div id="status" class="status"></div>
+
+  <section id="tab-kaam">
+    <div id="briefing"></div>
+    <div class="section-title">Action cards</div>
+    <div id="cards" class="grid"></div>
+    <details id="doneWrap" class="hidden"><summary>Done / dismissed cards</summary><div id="doneCards" class="grid" style="margin-top:10px"></div></details>
+  </section>
+
+  <section id="tab-udhaar" class="hidden">
+    <div class="section-title">Wasooli's decisions</div>
+    <div id="wasooli" class="grid"></div>
+    <div class="section-title">Due and overdue (from the tools)</div>
+    <div class="panel"><div id="udhaarTable"></div></div>
+  </section>
+
+  <section id="tab-haal" class="hidden">
+    <div id="kpis" class="grid kpis"></div>
+    <div class="grid g2" style="margin-top:16px" id="panels"></div>
+  </section>
+
+  <section id="tab-runs" class="hidden">
+    <div id="runs"></div>
+  </section>
+</main>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+
+<script>
+const SHOP = new URLSearchParams(location.search).get("shop") || "demo_shop";
+const H = { "X-Shop-Id": SHOP, "Content-Type": "application/json" };
+const ICON = { restock: "📦", lost_demand: "🙋", collect: "💰", order: "🧾", price_review: "🏷️", slow_mover: "🐢",
+               trend: "📉", missing_regular: "👤" };
+const URG = { today: ["Aaj", "r"], this_week: ["Is hafte", "a"], later: ["Baad mein", "g"] };
+const W = { today: 1, this_week: .6, later: .3 };
+const state = { dash: null };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const rs = (n) => (n == null ? "—" : "Rs " + Math.round(n).toLocaleString("en-PK"));
+const num = (n, d = 1) => (n == null ? "—" : Number(n).toLocaleString("en-PK", { maximumFractionDigits: d }));
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: H, ...opts });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(body?.detail?.error?.message_en || r.statusText), { status: r.status, body });
+  return body;
+}
+function status(text, kind = "info") {
+  const el = $("status");
+  el.className = "status show " + kind;
+  el.innerHTML = text;
+  if (kind === "ok") setTimeout(() => el.classList.remove("show"), 5000);
+}
+function asOfParam() { const v = $("asOf").value; return v ? v + ":00" : null; }
+function briefingDay() {
+  const v = $("asOf").value; if (!v) return new Date().toISOString().slice(0, 10);
+  const d = new Date(v);
+  if (d.getHours() >= 18) d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// ---------------------------------------------------------------- tabs
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
+  ["kaam", "udhaar", "haal", "runs"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+});
+
+// ---------------------------------------------------------------- cards
+function cardHTML(c, { compact = false } = {}) {
+  const [ul, uc] = URG[c.urgency] || ["", ""];
+  const p = c.action?.payload || {};
+  const j = c.jaanch || {};
+  const jchip = j.verdict === "pass"
+    ? `<span class="chip g">✓ Jaanch ${esc(j.stage || "")}${j.model ? " · " + esc(j.model) : ""}</span>` : "";
+  const dchip = c.decision ? `<span class="chip ${c.decision === "wait" ? "b" : c.decision === "escalate_to_owner" ? "r" : "a"}">${esc(c.decision.replaceAll("_", " "))}</span>` : "";
+  const st = c.status !== "verified" ? `<span class="chip">${esc(c.status)}</span>` : "";
+  const msg = p.text ? `<div class="msg">💬 ${esc(p.text)}${p.send_after ? `<div class="muted" style="font-size:12px;margin-top:4px">Quiet hours — send after ${esc(p.send_after)}</div>` : ""}</div>` : "";
+  const orderLines = p.order_lines ? `<div class="msg" style="background:#f6f1e4;border-color:#e6dcc4">🧾 <b>${p.order_lines.length} items</b> · approx ${rs(p.order_total_rs)}<br>${p.order_lines.map((l) => `${esc(l.name)}: <b>${num(l.qty, 0)}</b> ${esc(l.unit || "")}`).join(" · ")}</div>` : "";
+  const priceLine = c.action?.kind === "update_price" ? `<div class="msg">🏷️ New price: <b>${rs(p.new_price)}</b></div>` : "";
+  const live = c.status === "verified";
+  const buttons = live && c.decision === "wait" ? `<button data-act="ok">Theek hai</button>` : live ? `
+      <button class="haan" data-act="haan">Haan</button>
+      ${c.action?.kind === "open_whatsapp" ? `<button data-act="badlo">Badlo</button>` : ""}
+      <button class="nahi" data-act="nahi">Nahi</button>` : "";
+  return `<div class="card ${esc(c.urgency)}" data-id="${esc(c.id)}">
+    <div class="top">
+      <div class="icon">${ICON[c.type] || "•"}</div>
+      <div style="flex:1">
+        <div class="title">${esc(c.title_ur)}</div>
+        <div class="body">${esc(c.body_ur)}</div>
+      </div>
+      <div class="impact">${c.impact_rs ? rs(c.impact_rs) : ""}<small>${c.impact_rs ? "impact" : ""}</small></div>
+    </div>
+    <div class="chips"><span class="chip ${uc}">${ul}</span><span class="chip">${esc(c.agent)}</span>${dchip}${jchip}${st}</div>
+    ${compact ? "" : orderLines + msg + priceLine}
+    <div class="actions">${buttons}<button data-act="kyun">Kyun?</button></div>
+  </div>`;
+}
+
+function bindCards(root, cards) {
+  root.querySelectorAll(".card").forEach((el) => {
+    const c = cards.find((x) => x.id === el.dataset.id);
+    el.querySelectorAll("button[data-act]").forEach((b) => b.onclick = () => onCardAction(c, b.dataset.act));
+  });
+}
+
+async function onCardAction(c, act) {
+  try {
+    if (act === "kyun") return showKyun(c);
+    if (act === "ok") { await setStatus(c, "approved"); return status("Noted — Wasooli will look again tomorrow.", "ok"); }
+    if (act === "nahi") { await setStatus(c, "dismissed"); return status("Card dismissed.", "ok"); }
+    if (act === "badlo") {
+      const t = prompt("Message badlein:", c.action.payload.text || "");
+      if (t == null) return;
+      await api(`/v1/actions/${c.id}/status`, { method: "POST", body: JSON.stringify({ status: "approved", edited_text: t }) });
+      await loadCards();
+      return status("Message updated — press Haan to open WhatsApp.", "ok");
+    }
+    if (act === "haan") {
+      const k = c.action?.kind;
+      if (k === "open_whatsapp" && c.action.payload.url) window.open(c.action.payload.url, "_blank");
+      await setStatus(c, "executed");
+      status(k === "open_whatsapp" ? "WhatsApp opened with the drafted message. Card marked done." :
+             k === "update_price" ? `Price change approved (${rs(c.action.payload.new_price)}). The phone app applies it to the catalog.` :
+             "Marked done.", "ok");
+    }
+  } catch (e) { status("Error: " + esc(e.message), "err"); }
+}
+async function setStatus(c, s) {
+  await api(`/v1/actions/${c.id}/status`, { method: "POST", body: JSON.stringify({ status: s }) });
+  await loadCards();
+}
+
+async function loadCards() {
+  const all = (await api("/v1/actions?status=")).actions;
+  const live = all.filter((c) => c.status === "verified" && c.decision !== "wait")
+                  .sort((a, b) => (b.impact_rs || 0) * W[b.urgency] - (a.impact_rs || 0) * W[a.urgency]);
+  $("cards").innerHTML = live.length ? live.map((c) => cardHTML(c)).join("") :
+    `<div class="empty">No cards yet. Press <b>▶ Run night agents</b> to let Mashwara and Wasooli study the shop.</div>`;
+  bindCards($("cards"), all);
+  const done = all.filter((c) => ["executed", "dismissed", "approved"].includes(c.status));
+  $("doneWrap").classList.toggle("hidden", !done.length);
+  $("doneCards").innerHTML = done.map((c) => cardHTML(c, { compact: true })).join("");
+  bindCards($("doneCards"), all);
+  const w = all.filter((c) => c.agent === "wasooli" && c.status !== "expired");
+  $("wasooli").innerHTML = w.length ? w.map((c) => cardHTML(c)).join("") :
+    `<div class="empty">Wasooli hasn't run yet for this demo date.</div>`;
+  bindCards($("wasooli"), all);
+  return all;
+}
+
+// ---------------------------------------------------------------- briefing
+async function loadBriefing() {
+  let b = null;
+  try { b = await api(`/v1/briefing/today?date=${briefingDay()}`); } catch (e) { if (e.status !== 404) throw e; }
+  if (!b) { $("briefing").innerHTML = ""; return; }
+  $("briefing").innerHTML = `<div class="panel briefing">
+    <h2><span class="grow">🔔 Subah ki report · ${esc(b.date)}</span>
+      ${b.audio_url ? `<audio controls src="${esc(b.audio_url)}"></audio>` : `<button id="speak" class="small">🔊 Suno</button>`}</h2>
+    <div class="script">${esc(b.script_ur)}</div>
+    ${b.audio_url ? "" : `<div style="font-size:12px;opacity:.8;margin-top:6px">No TTS audio yet (Esha's /v1/tts); "Suno" uses the browser's voice.</div>`}
+  </div>`;
+  const sp = $("speak");
+  if (sp) sp.onclick = () => { const u = new SpeechSynthesisUtterance(b.script_ur); u.lang = "ur-PK"; u.rate = .95; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+}
+
+// ---------------------------------------------------------------- Kyun?
+async function showKyun(c) {
+  const ev = (c.evidence || []).map((e) => `
+    <div class="panel" style="margin:10px 0;padding:12px">
+      <b>${esc(e.tool)}</b> <span class="muted">· ${esc(e.evidence_id)}</span>
+      <div style="margin:4px 0 6px">${esc(e.summary)}</div>
+      ${table(Object.entries(e.values || {}).map(([k, v]) => ({ field: k, value: v })), [["field", "Field"], ["value", "Value", "num"]])}
+    </div>`).join("");
+  const j = c.jaanch || {};
+  $("modal").innerHTML = `
+    <div style="display:flex;gap:10px;align-items:center"><h3 style="flex:1">Kyun? — ${esc(c.title_ur)}</h3><button onclick="closeModal()">Close</button></div>
+    <div class="muted">${esc(c.body_ur)}</div>
+    <div class="section-title">Evidence (numbers from the tools)</div>${ev || '<div class="muted">No evidence attached.</div>'}
+    <div class="section-title">Jaanch (checker)</div>
+    <div>${j.verdict === "pass" ? '<span class="chip g">✓ pass</span>' : `<span class="chip r">${esc(j.verdict || "?")}</span>`}
+      <span class="muted">stage ${esc(j.stage || "")} ${j.model ? "· " + esc(j.model) : ""}</span></div>
+    ${(j.reasons || []).length ? `<ul>${j.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
+    <div class="section-title">How the agent got here</div><div id="trace" class="muted">Loading trace…</div>`;
+  $("modalBg").classList.add("show");
+  if (!c.run_id) { $("trace").textContent = "No run id."; return; }
+  try { $("trace").innerHTML = traceHTML(await api(`/v1/agent_runs/${c.run_id}`), c); }
+  catch (e) { $("trace").textContent = "Trace not found: " + e.message; }
+}
+function closeModal() { $("modalBg").classList.remove("show"); }
+$("modalBg").onclick = (e) => { if (e.target === $("modalBg")) closeModal(); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+
+function traceHTML(run, card) {
+  const steps = (run.steps || []).map((s) => {
+    const mine = card && (card.evidence || []).some((e) => e.evidence_id === s.evidence_id);
+    return `<tr${mine ? ' style="background:#eef7f1"' : ""}><td class="num">${s.i}</td><td><b>${esc(s.tool)}</b>${s.is_error ? ' <span class="chip r">error</span>' : ""}</td>
+      <td><code style="font-size:12px">${esc(JSON.stringify(s.input))}</code></td><td class="num">${s.ms} ms</td></tr>`;
+  }).join("");
+  const verdicts = (run.verdicts || []).map((v) => `<tr><td>${esc(v.title || v.customer_id || v.slot)}</td><td>${esc(v.attempt)}</td>
+      <td>${v.verdict === "pass" ? '<span class="chip g">pass</span>' : '<span class="chip r">fail</span>'}</td>
+      <td class="muted" style="font-size:13px">${esc((v.reasons || []).join("; "))}</td></tr>`).join("");
+  return `<div class="chips"><span class="chip">${esc(run.agent)}</span><span class="chip">${esc(run.model)}</span>
+      <span class="chip">${num(run.latency_ms / 1000)} s</span><span class="chip">${num(run.tokens?.input, 0)} in / ${num(run.tokens?.output, 0)} out tokens</span>
+      ${run.error ? `<span class="chip r">${esc(run.error)}</span>` : ""}</div>
+    <table><tr><th class="num">#</th><th>Tool</th><th>Input</th><th class="num">Time</th></tr>${steps || '<tr><td colspan=4 class="muted">No tool calls.</td></tr>'}</table>
+    ${verdicts ? `<div class="section-title">Checker verdicts (incl. rejected drafts)</div><table><tr><th>Card</th><th>Try</th><th>Verdict</th><th>Reasons</th></tr>${verdicts}</table>` : ""}
+    ${run.final_text ? `<details><summary>Agent's final note</summary><pre>${esc(run.final_text)}</pre></details>` : ""}`;
+}
+
+// ---------------------------------------------------------------- dashboard
+function table(rows, cols) {
+  if (!rows || !rows.length) return '<div class="muted">Nothing here.</div>';
+  return `<table><tr>${cols.map(([, h, cls]) => `<th class="${cls || ""}">${h}</th>`).join("")}</tr>${rows.map((r) =>
+    `<tr>${cols.map(([k, , cls, fmt]) => `<td class="${cls || ""}">${fmt ? fmt(r[k], r) : esc(r[k] ?? "—")}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+function evButton(res) {
+  return `<button class="small" data-ev="${esc(res.evidence_id)}">Kyun?</button>${res.confidence === "low" ? ' <span class="chip a">abhi seekh raha hoon</span>' : ""}`;
+}
+function panel(title, res, inner) {
+  return `<div class="panel"><h2><span class="grow">${title}</span>${evButton(res)}</h2>${res.data?.error ? `<div class="muted">${esc(res.data.error)}</div>` : inner}</div>`;
+}
+
+async function loadDashboard() {
+  const asOf = asOfParam();
+  const d = await api(`/v1/insights/dashboard?range=week${asOf ? "&as_of=" + encodeURIComponent(asOf) : ""}`);
+  state.dash = d;
+  $("shopName").textContent = d.shop?.name || "Dukaan agents";
+  $("shopSub").textContent = `${d.shop?.city || ""} · data through ${d.last_day} · demo console (Uswa)`;
+  if (!$("asOf").value) $("asOf").value = d.last_day + "T23:30";
+  const s = d.sections, wk = s.sales.data, td = s.today.data.current, u = s.udhaar.data;
+  const ch = wk.revenue_change_pct;
+  $("kpis").innerHTML = [
+    ["Sales this week", rs(wk.current?.revenue_rs), ch != null ? `<span class="${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "▲" : "▼"} ${num(Math.abs(ch))}% vs last week</span>` : ""],
+    ["Sales on " + td.to, rs(td.revenue_rs), `${td.transactions} sales · avg ${rs(td.avg_basket_rs)}`],
+    ["Udhaar outstanding", rs(u.total_outstanding_rs), `${u.customers_with_balance} customers`],
+    ["Overdue", rs(u.overdue_total_rs), `<span class="down">${u.overdue.length} customers</span>`],
+    ["Recovered this week", rs(u.recovered_this_week_rs), `new udhaar ${rs(u.new_udhaar_this_week_rs)}`],
+    ["Asked, not available", num(s.lost_demand.data.total_asks, 0) + " asks", "this week"],
+  ].map(([l, v, dl]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="delta muted">${dl}</div></div>`).join("");
+
+  const ph = s.peak_hours.data;
+  const maxShare = Math.max(...(ph.hours || []).map((h) => h.share_pct), 1);
+  const bars = `<div class="bars">${(ph.hours || []).map((h) => `<div class="bar ${ph.peaks.includes(h.hour) ? "peak" : ""}" title="${h.hour}:00 — ${h.share_pct}%" style="height:${100 * h.share_pct / maxShare}%"></div>`).join("")}</div>
+    <div class="bars lbl" style="height:auto">${(ph.hours || []).map((h) => `<span>${h.hour}</span>`).join("")}</div>
+    <div class="muted" style="font-size:13px;margin-top:6px">Peak hours: ${ph.peaks.map((h) => h + ":00").join(", ")} · usual opening ${esc(ph.typical_opening_time)}</div>`;
+
+  $("panels").innerHTML = [
+    panel("📦 Stock at risk before the next supplier visit", s.stock_risk, table(s.stock_risk.data.items, [
+      ["name", "Item"], ["stock", "Stock", "num"], ["cover_days", "Days left", "num", (v) => num(v)],
+      ["days_to_next_visit", "Visit in", "num", (v) => (v == null ? "—" : v + " d")],
+      ["stockout_prob", "Run-out risk", "num", (v, r) => `<span class="${r.at_risk ? "down" : ""}">${num(100 * v, 0)}%</span>`]])),
+    panel("🙋 Customers asked, not available", s.lost_demand, table(s.lost_demand.data.items, [
+      ["item_text", "Item"], ["asks", "Asks", "num"], ["asks_prev_period", "Prev week", "num"],
+      ["est_lost_sales_rs", "Lost sales", "num", (v, r) => (r.in_catalog ? rs(v) : '<span class="chip">new item?</span>')]])),
+    panel("🐢 Slow movers (money stuck on the shelf)", s.slow_movers, table(s.slow_movers.data.items, [
+      ["name", "Item"], ["days_since_sale", "Days unsold", "num"], ["typical_gap_days", "Usual gap", "num"],
+      ["stock_value_rs", "Stuck", "num", rs]])),
+    panel("🏷️ Margin squeeze (cost up, price same)", s.margin_changes, table(s.margin_changes.data.items, [
+      ["name", "Item"], ["old_cost", "Old cost", "num", rs], ["new_cost", "New cost", "num", rs],
+      ["sale_price", "Price", "num", rs], ["weekly_margin_loss_rs", "Lost / week", "num", rs]])),
+    panel("⭐ Top sellers (forecast per day)", s.top_sellers, table(s.top_sellers.data.top_items, [
+      ["name", "Item"], ["forecast_per_day", "Forecast/day", "num", (v) => num(v)],
+      ["units_last_7d", "Sold 7d", "num", (v) => num(v, 0)]])),
+    panel("🕰️ Peak hours (last 4 weeks)", s.peak_hours, bars),
+  ].join("");
+  $("panels").querySelectorAll("button[data-ev]").forEach((b) => b.onclick = () => {
+    const res = Object.values(s).find((x) => x.evidence_id === b.dataset.ev);
+    $("modal").innerHTML = `<div style="display:flex;align-items:center"><h3 style="flex:1">Kyun? — ${esc(res.tool)}</h3><button onclick="closeModal()">Close</button></div>
+      <div class="muted">evidence_id ${esc(res.evidence_id)} · confidence ${esc(res.confidence)} · as of ${esc(res.as_of)}</div>
+      <div class="section-title">Arguments</div><pre>${esc(JSON.stringify(res.args, null, 1))}</pre>
+      <div class="section-title">Tool output (deterministic, no AI)</div><pre>${esc(JSON.stringify(res.data, null, 1))}</pre>`;
+    $("modalBg").classList.add("show");
+  });
+
+  $("udhaarTable").innerHTML = table([...u.overdue, ...u.due_today, ...u.due_tomorrow], [
+    ["name", "Customer"], ["balance_rs", "Balance", "num", rs], ["promise_date", "Promise date"],
+    ["days_overdue", "Days overdue", "num", (v) => (v > 0 ? `<span class="down">${v}</span>` : v === 0 ? "today" : "tomorrow")]]);
+}
+
+// ---------------------------------------------------------------- runs
+async function loadRuns() {
+  const runs = (await api("/v1/agent_runs?limit=6")).runs;
+  $("runs").innerHTML = runs.length ? runs.map((r) =>
+    `<div class="panel"><h2>${esc(r.agent)} · ${esc(new Date(r.started_at).toLocaleString())} · ${esc(r.trigger)}</h2>${traceHTML(r)}</div>`).join("")
+    : `<div class="empty">No agent runs yet. Press <b>▶ Run night agents</b>.</div>`;
+}
+
+// ---------------------------------------------------------------- jobs
+async function runJob(kind) {
+  const btns = [$("runNight"), $("runMorning")];
+  btns.forEach((b) => (b.disabled = true));
+  status(kind === "nightly" ? "Mashwara, Khareedari and Wasooli are studying the shop… (about 3 minutes)" : "Wasooli is checking udhaar…");
+  try {
+    const out = await api(`/v1/jobs/${kind}`, { method: "POST", body: JSON.stringify({
+      as_of: asOfParam(), with_collection: kind === "nightly", stage_b: $("stageB").checked }) });
+    const res = out.results[0];
+    if (res.error) throw new Error(res.error);
+    const errs = res.runs.filter((r) => r.error);
+    const summary = res.runs.map((r) => `${r.agent}: ${r.cards} cards, ${r.rejected} rejected by Jaanch, ${num(r.latency_ms / 1000)} s`).join(" · ");
+    status(errs.length ? `⚠ ${esc(errs.map((r) => r.agent + ": " + r.error).join(" · "))}` : "✓ " + esc(summary), errs.length ? "err" : "ok");
+    await refresh();
+  } catch (e) { status("Error: " + esc(e.message), "err"); }
+  finally { btns.forEach((b) => (b.disabled = false)); }
+}
+$("runNight").onclick = () => runJob("nightly");
+$("runMorning").onclick = () => runJob("morning");
+$("asOf").onchange = () => refresh();
+
+async function refresh() {
+  try {
+    if (!$("asOf").value) {  // default the demo date to the last day with data, 23:30 (nightly run time)
+      const d0 = await api("/v1/insights/dashboard?range=today");
+      $("asOf").value = d0.last_day + "T23:30";
+    }
+    await loadDashboard(); await Promise.all([loadCards(), loadBriefing(), loadRuns()]); }
+  catch (e) { status("Could not reach the backend: " + esc(e.message), "err"); }
+}
+refresh();
+</script>
+</body>
+</html>
