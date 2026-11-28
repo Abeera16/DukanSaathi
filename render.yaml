@@ -1,0 +1,47 @@
+# Render Blueprint: free web service built from backend/Dockerfile.
+# Render dashboard -> New -> Blueprint -> pick this repo. Secrets marked sync:false are
+# entered in the dashboard (never committed).
+services:
+  - type: web
+    name: dukansaathi-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /v1/health
+    autoDeploy: false
+    envVars:
+      - key: ENVIRONMENT
+        value: prod
+      - key: STORE_BACKEND
+        value: firestore
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SHOP_SIGNUP_KEY
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: STT_PROVIDERS
+        value: elevenlabs,groq,gemini
+      - key: STT_ENSEMBLE
+        value: ""
+      - key: GEMINI_STT_MODEL
+        value: gemini-3-flash-preview
+      - key: DEMO_MODE
+        value: "true"
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TTS_PROVIDERS
+        value: uplift,elevenlabs
+      - key: UPLIFT_API_KEY
+        sync: false
+      - key: UPLIFT_VOICES
+        sync: false
+      - key: ELEVENLABS_VOICES
+        sync: false
