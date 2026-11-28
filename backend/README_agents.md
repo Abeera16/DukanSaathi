@@ -60,8 +60,9 @@ Discovery eval: `.venv/bin/python eval/run_agent_discovery_eval.py --tools-only`
 
 - **Built:** 16 analytics tools; Mashwara, Jaanch, Wasooli and Khareedari; briefing; all §14 routes; seed data and planted situations; discovery eval; voice-eval cases; demo page.
 - **Measured with real Claude** (earlier Sonnet setup): 5.6/7 planted situations found on average over 5 runs, about $0.30 per night. **Not yet re-measured with the Haiku/low-effort setup.**
-- **Waiting on Esha's Google Cloud project:** a real Firestore connection (tested against a fake only), Cloud Scheduler (`deploy/scheduler.sh`), briefing audio (wired to her TtsService; needs a TTS key), Cloud Run deploy. (The routes are already mounted in `app/main.py`.)
-- **Tests:** 157 pass (Uswa's and Esha's), run offline with no API key. Run `../.venv/bin/python -m pytest -q` in `backend/`.
+- **Deploy:** Render + Firestore, steps in the root [README](../README.md#deployment-render-free). The Firestore path is tested against a fake and Esha's store; the first real run is the deploy. Shop data is cached in memory and refreshed with only changed documents (free-plan read quota).
+- **Not set up yet:** Cloud Scheduler for the 23:30 / 07:30 runs (`deploy/scheduler.sh`); until then the owner runs the agents from the app.
+- **Tests:** 158 pass (Uswa's and Esha's), run offline with no API key. Run `../.venv/bin/python -m pytest -q` in `backend/`.
 
 ## Demo console (web page)
 
@@ -93,7 +94,7 @@ Open it with the link `seed/push_to_app.py` prints, or click the key button and 
 ## Plan changes to agree with the team
 
 - **One provider and one model: Claude Haiku 5.5 (low effort) everywhere, Sonnet 5.5 (low effort) only as fallback.** Replaces Sonnet for Mashwara and Gemini for Jaanch/Khareedari (plan §6.2, §6.3, §6.5, §12, §20), to save credits.
-- **DevFest Google requirement (§20):** Google usage is now Cloud Run, Firestore, Cloud Scheduler, Cloud Storage and Secret Manager, with no Gemini. Check this still satisfies the GDG rules.
+- **DevFest Google requirement (§20):** Google usage now is Firestore and the Gemini API (Esha's fallback speech-to-text); Cloud Scheduler and Cloud Run are ready but not set up. The advisor agents use Claude only. Check this satisfies the GDG rules.
 
 ## Contract additions (update plan §13.3 / §14)
 
@@ -104,4 +105,4 @@ Open it with the link `seed/push_to_app.py` prints, or click the key button and 
 
 ## External APIs and libraries (CYE disclosure)
 
-Claude API (`anthropic`; models `claude-sonnet-5-5`, `claude-haiku-5-5`), Google Cloud Firestore, Cloud Scheduler and Cloud Run, FastAPI, Pydantic, pandas, NumPy, SciPy, python-dotenv, pytest.
+Claude API (`anthropic`; models `claude-haiku-5-5`, fallback `claude-sonnet-5-5`), Google Cloud Firestore (Cloud Scheduler optional), FastAPI, Pydantic, pandas, NumPy, SciPy, httpx, python-dotenv, pytest. The full project list is in the root README.
