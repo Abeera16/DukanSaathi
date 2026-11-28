@@ -51,3 +51,33 @@ def test_demo_shop_round_trips_through_the_api(client, raw, monkeypatch):
 
     found = tools_only(remote)
     assert all(found.values()), found  # all 7 planted situations, read from the app's own store
+
+
+def test_interrupted_load_can_continue_with_the_token(client, raw, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    payload = build_payload(json.loads(json.dumps(raw)))
+    half = {**payload, "records": payload["records"][:1500]}
+    first = push(client, half, log=lambda *_: None)
+    again = push(client, payload, log=lambda *_: None, token=first["token"])  # resend everything: safe
+    assert again["shop_id"] == first["shop_id"] and again["rejected"] == {"entities": [], "records": []}
+    shop = advisor_store.get_store().load_shop(first["shop_id"], as_of=AS_OF)
+    assert len(shop.raw["records"]) == len(payload["records"])  # no duplicates, nothing missing
+
+
+def test_direct_load_writes_what_the_api_would(client, store, raw, monkeypatch):
+    from push_to_app import direct_docs
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    payload = build_payload(json.loads(json.dumps(raw)))
+    via_api = push(client, payload, log=lambda *_: None)
+    _, _, profile, colls, _ = direct_docs(payload)
+
+    def strip(docs):
+        return {d["id"]: {k: v for k, v in d.items() if k != "server_updated_at"} for d in docs}
+
+    for coll, docs in colls.items():
+        stored = client.portal.call(store.list, via_api["shop_id"], coll)
+        assert strip(docs) == strip(stored), coll
+    api_profile = client.portal.call(store.get_shop, via_api["shop_id"])
+    skip = {"id", "created_at"}
+    assert {k: v for k, v in profile.items() if k not in skip} == {k: v for k, v in api_profile.items() if k not in skip}

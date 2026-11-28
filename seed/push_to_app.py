@@ -7,8 +7,14 @@ derives stock itself, exactly as for a real shop. Prints the shop token at the e
     cd backend && ../.venv/bin/uvicorn app.main:app --port 8000      # terminal 1
     .venv/bin/python seed/push_to_app.py                              # terminal 2 (repo root)
 
+Fast way (seconds), straight into Firestore with the backend/.env Firebase settings:
+
+    .venv/bin/python seed/push_to_app.py --direct
+
 Options: --url (default http://localhost:8000), --seed (default seed/out/demo_shop.json,
-generated if missing), --end-date (for generating). SHOP_SIGNUP_KEY is read from backend/.env.
+generated if missing), --end-date (for generating), --token (continue an interrupted API load),
+--direct (skip the API: batched Firestore writes of the same documents). SHOP_SIGNUP_KEY is read
+from backend/.env.
 
 Two differences from the JSON file, both because of how the real API works:
 - Opening stock: the generator starts every item with stock that no record explains, and the
@@ -21,8 +27,10 @@ Two differences from the JSON file, both because of how the real API works:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
+import time
 from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
@@ -82,12 +90,25 @@ def build_payload(shop: dict) -> dict:
             "stock_short": short}
 
 
-def push(client: Any, payload: dict, signup_key: str = "", log=print) -> dict:
-    """client: anything with .post(path, json=, headers=) returning a response (httpx.Client, TestClient)."""
-    r = client.post("/v1/shops", json=payload["profile"], headers={"X-Signup-Key": signup_key} if signup_key else {})
-    if r.status_code != 201:
-        raise SystemExit(f"shop signup failed ({r.status_code}): {r.text[:300]}")
-    shop_id, token = r.json()["shop_id"], r.json()["token"]
+def push(client: Any, payload: dict, signup_key: str = "", log=print, token: str | None = None) -> dict:
+    """client: anything with .post(path, json=, headers=) returning a response (httpx.Client, TestClient).
+
+    token: continue an earlier, interrupted load into that shop instead of creating a new one.
+    Pushing the same records again is safe: the server keeps the first copy of each record id.
+    """
+    if token:
+        r = client.get("/v1/shop", headers={"X-Shop-Token": token})
+        if r.status_code != 200:
+            raise SystemExit(f"that token is not valid on this server ({r.status_code}): {r.text[:200]}")
+        shop_id = r.json().get("id")
+        log(f"continuing shop {shop_id}")
+    else:
+        r = client.post("/v1/shops", json=payload["profile"],
+                        headers={"X-Signup-Key": signup_key} if signup_key else {})
+        if r.status_code != 201:
+            raise SystemExit(f"shop signup failed ({r.status_code}): {r.text[:300]}")
+        shop_id, token = r.json()["shop_id"], r.json()["token"]
+        log(f"created shop {shop_id}\n  token: {token}\n  (if this stops early, rerun with --token <token> to continue)")
     h = {"X-Shop-Token": token}
 
     rejected: dict[str, list] = defaultdict(list)
@@ -103,14 +124,76 @@ def push(client: Any, payload: dict, signup_key: str = "", log=print) -> dict:
     return {"shop_id": shop_id, "token": token, "rejected": dict(rejected)}
 
 
+def direct_docs(payload: dict, wake_word: str = "dost") -> tuple[str, str, dict[str, Any], dict[str, list[dict]], str]:
+    """The documents the API would store for this shop, built locally: (shop_id, token, profile, colls, token_hash).
+
+    Same validation (Esha's models) and same derived stock (app.ledger) as POST /v1/sync/push.
+    """
+    from app.auth import hash_token, new_shop_id, new_token
+    from app.datastore.base import now_ms
+    from app.models import Customer, Item, Record, ShopCreateRequest, Supplier
+
+    shop_id, token = new_shop_id(), new_token()
+    body = ShopCreateRequest.model_validate(payload["profile"])
+    profile = {**body.dump(), "id": shop_id, "stt_language": "ur", "wake_word": body.wake_word or wake_word,
+               "config": {"max_promise_days": 120}, "created_at": now_ms()}
+    records = [Record.model_validate(r).dump() for r in payload["records"]]
+    stock = stock_by_item(records)
+    items = [{**Item.model_validate(i).dump(), "stock_qty": float(stock.get(i["id"], 0))} for i in payload["items"]]
+    colls = {"items": items,
+             "customers": [Customer.model_validate(c).dump() for c in payload["customers"]],
+             "suppliers": [Supplier.model_validate(s).dump() for s in payload["suppliers"]],
+             "records": records}
+    return shop_id, token, profile, colls, hash_token(token)
+
+
+def push_direct(payload: dict, log=print) -> dict:
+    """Fast load: write the documents straight to Firestore in batches of 500 (seconds, not minutes).
+
+    Uses the Firebase settings in backend/.env. Writes exactly what the API would have stored, so the
+    server (local or Render) reads the shop like any other.
+    """
+    from google.cloud import firestore
+    from google.oauth2 import service_account
+
+    from app.config import Settings
+
+    s = Settings()
+    creds, project = None, s.firestore_project_id or None
+    if s.firebase_credentials_json:
+        info = json.loads(s.firebase_credentials_json)
+        creds, project = service_account.Credentials.from_service_account_info(info), project or info.get("project_id")
+    elif s.firebase_credentials_file:
+        creds = service_account.Credentials.from_service_account_file(s.firebase_credentials_file)
+        project = project or creds.project_id
+    db = firestore.Client(project=project, credentials=creds)
+
+    shop_id, token, profile, colls, token_hash = direct_docs(payload, s.default_wake_word)
+    shop_ref = db.collection("shops").document(shop_id)
+    clock = int(time.time() * 1000)
+    ops = [(shop_ref, profile), (db.collection("shop_tokens").document(token_hash), {"shop_id": shop_id})]
+    for coll, docs in colls.items():
+        for d in docs:
+            clock += 1  # strictly increasing, like the server's own stamps
+            ops.append((shop_ref.collection(coll).document(d["id"]), {**d, "server_updated_at": clock}))
+    for i in range(0, len(ops), 500):  # Firestore allows 500 writes per batch
+        batch = db.batch()
+        for ref, doc in ops[i:i + 500]:
+            batch.set(ref, doc)
+        batch.commit()
+        log(f"  written {min(i + 500, len(ops))}/{len(ops)}")
+    return {"shop_id": shop_id, "token": token, "rejected": {}}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--url", default="http://localhost:8000")
     ap.add_argument("--seed", default=str(ROOT / "seed" / "out" / "demo_shop.json"))
     ap.add_argument("--end-date", default="2026-11-27")
+    ap.add_argument("--token", help="continue loading into an existing shop (after an interrupted run)")
+    ap.add_argument("--direct", action="store_true",
+                    help="fast: write straight to Firestore (backend/.env settings) instead of through the API")
     args = ap.parse_args()
-
-    import json
 
     import httpx
     from dotenv import load_dotenv
@@ -127,17 +210,26 @@ def main() -> None:
     if payload["stock_short"]:
         print(f"warning: records already explain more stock than the seed has for {payload['stock_short']}")
 
-    print(f"pushing {len(payload['items'])} items, {len(payload['customers'])} customers, "
-          f"{len(payload['records'])} records to {args.url} …")
-    with httpx.Client(base_url=args.url, timeout=120) as c:
-        out = push(c, payload, os.getenv("SHOP_SIGNUP_KEY", ""))
+    if args.direct:
+        print(f"writing {len(payload['items'])} items, {len(payload['customers'])} customers, "
+              f"{len(payload['records'])} records straight to Firestore …")
+        out = push_direct(payload)
+    else:
+        print(f"pushing {len(payload['items'])} items, {len(payload['customers'])} customers, "
+              f"{len(payload['records'])} records to {args.url} …")
+        # Firestore writes are sequential on the server: one batch can take a few minutes. No read timeout.
+        with httpx.Client(base_url=args.url, timeout=httpx.Timeout(30.0, read=None)) as c:
+            out = push(c, payload, os.getenv("SHOP_SIGNUP_KEY", ""), token=args.token)
     bad = sum(len(v) for v in out["rejected"].values())
     print(f"\nshop_id : {out['shop_id']}\ntoken   : {out['token']}\nrejected: {bad}")
     for kind, rows in out["rejected"].items():
         for row in rows[:5]:
             print(f"  {kind}: {row}")
     print(f"\nOpen the owner console (the token is saved in that browser):\n  {args.url}/ui/#token={out['token']}")
-    print("The server keeps this shop only while it runs if STORE_BACKEND=memory: run this again after a restart.")
+    if args.direct:
+        print("The shop is in Firestore: any server using it (local with STORE_BACKEND=firestore, or Render) shows it.")
+    else:
+        print("If the server uses STORE_BACKEND=memory, the shop is gone after a restart: run this again.")
 
 
 if __name__ == "__main__":
