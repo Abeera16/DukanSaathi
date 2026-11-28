@@ -32,7 +32,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
@@ -200,6 +200,10 @@ def create_app(settings: Settings | None = None, store: Store | None = None, mun
         # Owner console for the advisor agents (Uswa): cards, briefing, dashboard, agent runs.
         # A static page; every API call it makes needs the shop's X-Shop-Token.
         app.mount("/ui", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="ui")
+
+        @app.get("/", include_in_schema=False)
+        async def root():
+            return RedirectResponse("/ui/")
 
         @app.get("/demo", include_in_schema=False)
         async def demo_page():
